@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Startet den Agenten alle 60 Sekunden.
+  Einbauen mit:
+    cp bin/com.logicarchive.agent.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.logicarchive.agent.plist
+  Pfad unten auf den eigenen anpassen.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.logicarchive.agent</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/DEINNAME/bin/logicarchive-agent.sh</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>60</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StandardErrorPath</key>
+    <string>/tmp/logicarchive-agent.log</string>
+</dict>
+</plist>

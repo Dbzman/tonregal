@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Providers;
+
+use App\Models\Project;
+use App\Observers\ProjectObserver;
+use Carbon\CarbonImmutable;
+use Filament\Support\Assets\Css;
+use Filament\Support\Facades\FilamentAsset;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        //
+    }
+
+    public function boot(): void
+    {
+        Project::observe(ProjectObserver::class);
+
+        Carbon::setLocale('de');
+        CarbonImmutable::setLocale('de');
+
+        FilamentAsset::register([
+            Css::make('archive', asset('css/archive.css')),
+        ]);
+    }
+}

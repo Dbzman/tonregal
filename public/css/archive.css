@@ -1,0 +1,33 @@
+/* Kachel für das Logic-Archiv, bewusst eng gefasst, damit nichts von Filament überschrieben wird */
+.ac{--ac-line:#d6dae0;--ac-dim:#5f6873;--ac-faint:#8c95a1;--ac-shot:#2a2e34;
+  --ac-skizze:#79828f;--ac-schnipsel:#2f6f99;--ac-angefangen:#946518;--ac-ausgebaut:#2f6f45;
+  --ac-fam-bg:#f6e9da;--ac-fam:#9a5712;--ac-warn:#a3362b;--ac-chip:#e7eaee;
+  font-variant-numeric:tabular-nums}
+html.dark .ac{--ac-line:#333944;--ac-dim:#98a1ad;--ac-faint:#6f7884;--ac-shot:#0f1114;
+  --ac-skizze:#79828f;--ac-schnipsel:#6cb0d8;--ac-angefangen:#d8ac63;--ac-ausgebaut:#79bb8e;
+  --ac-fam-bg:#30271c;--ac-fam:#dfa15c;--ac-warn:#e0817a;--ac-chip:#262b33}
+.ac-shot{display:block;width:100%;aspect-ratio:1000/430;background:var(--ac-shot);
+  border-radius:6px;overflow:hidden;border:1px solid var(--ac-line)}
+.ac-shot img{width:100%;height:100%;object-fit:cover;object-position:top left;display:block}
+.ac-shot.ac-none{display:flex;align-items:center;justify-content:center;
+  color:var(--ac-faint);font-size:11px;font-family:ui-monospace,monospace}
+.ac-hd{display:flex;gap:8px;align-items:baseline;margin-top:9px;min-width:0}
+.ac-hd h3{font-size:14px;font-weight:600;flex:1;min-width:0;overflow-wrap:anywhere;margin:0}
+.ac-cat{font:10px/1.6 ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;
+  white-space:nowrap;padding:1px 6px;border-radius:4px;border:1px solid currentColor}
+.ac-cat-skizze{color:var(--ac-skizze)}.ac-cat-schnipsel{color:var(--ac-schnipsel)}
+.ac-cat-angefangen{color:var(--ac-angefangen)}.ac-cat-ausgebaut{color:var(--ac-ausgebaut)}
+.ac-path{font:10.5px/1.5 ui-monospace,monospace;color:var(--ac-faint);overflow-wrap:anywhere;margin:3px 0 0}
+.ac-meta{display:flex;flex-wrap:wrap;gap:2px 10px;margin:7px 0 0;
+  font:11.5px/1.5 ui-monospace,monospace;color:var(--ac-dim)}
+.ac-meta i{font-style:normal;color:var(--ac-faint)}
+.ac-flags{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.ac-flag{font:10.5px/1.6 ui-monospace,monospace;padding:1px 6px;border-radius:4px;
+  background:var(--ac-chip);color:var(--ac-dim)}
+.ac-flag.ac-is-fam{background:var(--ac-fam-bg);color:var(--ac-fam)}
+.ac-flag.ac-is-warn{background:var(--ac-warn);color:#fff}
+.ac-gone .ac-shot img{opacity:.4}
+
+.ac-sort-only{display:none!important}
+.ac-flag.ac-is-work{background:#2f6f45;color:#fff}
+html.dark .ac-flag.ac-is-work{background:#79bb8e;color:#10140f}
