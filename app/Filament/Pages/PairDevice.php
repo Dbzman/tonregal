@@ -18,6 +18,8 @@ class PairDevice extends Page
 
     protected static ?string $navigationLabel = 'Rechner verbinden';
 
+    protected static ?int $navigationSort = 95;
+
     protected static ?string $slug = 'pair';
 
     public string $code = '';

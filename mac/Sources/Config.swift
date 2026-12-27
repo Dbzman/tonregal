@@ -32,7 +32,7 @@ struct Config {
         let umgebung = ProcessInfo.processInfo.environment
 
         return Config(
-            server: umgebung["LOGICARCHIVE_SERVER"] ?? werte["SERVER"] ?? "http://logicarchive.test",
+            server: umgebung["LOGICARCHIVE_SERVER"] ?? werte["SERVER"] ?? "https://logicarchive.test",
             archiveRoot: umgebung["LOGICARCHIVE_ROOT"] ?? werte["ARCHIVE_ROOT"]
                 ?? "\(zuhause)/Music/Logic",
             token: werte["TOKEN"].flatMap { $0.isEmpty ? nil : $0 },

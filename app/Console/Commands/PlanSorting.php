@@ -27,7 +27,7 @@ class PlanSorting extends Command
      * der die Bedeutung des Ordners bewahrt.
      */
     private const SPREAD = [
-        '0_Eingang' => 'eingang',
+        '0_Eingang' => '',
         '2_Schnipsel' => 'material',
         '6_Aktuell' => 'aktuell',
         '7_Fertig' => 'fertig',

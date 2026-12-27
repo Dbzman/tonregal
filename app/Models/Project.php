@@ -13,8 +13,21 @@ class Project extends Model
      *
      * @var array<string, string>
      */
+    /**
+     * Farben der Zustände, angelehnt an die Regionen in Logic. „offen" steht
+     * für „noch nichts entschieden", in der Datenbank ist das null.
+     */
+    public const STATE_COLORS = [
+        'offen' => '#8b9097',
+        'aktuell' => '#5fc26b',
+        'bounce' => '#e3bd45',
+        'fertig' => '#5b9fe6',
+        'material' => '#ab87e0',
+        'archiv' => '#a08d78',
+        'weg' => '#de7467',
+    ];
+
     public const STATES = [
-        'eingang' => 'Eingang',
         'aktuell' => 'aktuell',
         'bounce' => 'bouncen',
         'fertig' => 'fertig',
@@ -61,6 +74,24 @@ class Project extends Model
     public function isBeingWorkedOn(): bool
     {
         return $this->working_user_id !== null;
+    }
+
+    public function stateColor(): string
+    {
+        return self::STATE_COLORS[$this->status ?? 'offen'] ?? self::STATE_COLORS['offen'];
+    }
+
+    public function stateLabel(): string
+    {
+        return $this->status === null ? 'offen' : (self::STATES[$this->status] ?? $this->status);
+    }
+
+    /**
+     * Öffnet das Projekt über die Menüleisten-App in Logic.
+     */
+    public function openUrl(): string
+    {
+        return 'logicarchive://open?path='.rawurlencode($this->rel_path);
     }
 
     public function isMissing(): bool

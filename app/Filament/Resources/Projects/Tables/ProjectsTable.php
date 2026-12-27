@@ -2,22 +2,20 @@
 
 namespace App\Filament\Resources\Projects\Tables;
 
+use App\Filament\Resources\Projects\Schemas\ProjectInfolist;
 use App\Models\Project;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Actions\BulkAction;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\Layout\Stack;
-use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Artisan;
 
 class ProjectsTable
 {
@@ -52,11 +50,6 @@ class ProjectsTable
                                 ->orWhere('song_key', 'like', "%{$search}%")
                                 ->orWhere('note', 'like', "%{$search}%"))),
 
-                    SelectColumn::make('status')
-                        ->label('Entscheidung')
-                        ->options(Project::STATES)
-                        ->placeholder('offen')
-                        ->selectablePlaceholder(),
                     // Nur damit sie in der Sortierauswahl auftauchen; in der
                     // Kachel stehen die Werte schon.
                     ...self::sortOnly([
@@ -92,24 +85,6 @@ class ProjectsTable
                         ->distinct()->orderBy('folder')->pluck('folder', 'folder')->all())
                     ->searchable(),
 
-                SelectFilter::make('status')
-                    ->label('Entscheidung')
-                    ->options(Project::STATES)
-                    ->placeholder('alle'),
-
-                TernaryFilter::make('offen')
-                    ->label('noch offen')
-                    ->queries(
-                        true: fn (Builder $q) => $q->whereNull('status'),
-                        false: fn (Builder $q) => $q->whereNotNull('status'),
-                        blank: fn (Builder $q) => $q,
-                    ),
-
-                TernaryFilter::make('working_user_id')
-                    ->label('in Arbeit')
-                    ->nullable()
-                    ->attribute('working_user_id'),
-
                 TernaryFilter::make('family')
                     ->label('in Variantengruppe')
                     ->nullable()
@@ -119,77 +94,72 @@ class ProjectsTable
                     ->label('Bounce vorhanden')
                     ->nullable()
                     ->attribute('bounce'),
-
-                TernaryFilter::make('missing_since')
-                    ->label('verschwunden')
-                    ->nullable()
-                    ->attribute('missing_since')
-                    ->default(null),
             ])
             ->recordActions([
-                ViewAction::make()->label('Details')->modalHeading(fn (Project $record): string => $record->name),
-
-                Action::make('work')
-                    ->label('In Arbeit nehmen')
-                    ->icon('heroicon-o-play-circle')
-                    ->visible(fn (Project $record): bool => ! $record->isBeingWorkedOn())
-                    ->action(fn (Project $record) => $record->update([
-                        'working_user_id' => auth()->id(),
-                        'working_since' => now(),
-                        'working_source' => 'manual',
-                    ])),
-
-                Action::make('work_done')
-                    ->label('Freigeben')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    // Bei einer Agentensperre hat Freigeben keinen Sinn: Solange
-                    // Logic das Projekt offen hat, kommt sie sofort zurück.
-                    ->visible(fn (Project $record): bool => $record->working_user_id === auth()->id()
-                        && $record->working_source !== 'agent')
-                    ->action(fn (Project $record) => $record->update([
-                        'working_user_id' => null,
-                        'working_since' => null,
-                        'working_source' => null,
-                    ])),
-
-                Action::make('work_take')
-                    ->label('Übernehmen')
-                    ->icon('heroicon-o-hand-raised')
-                    ->color('warning')
-                    ->visible(fn (Project $record): bool => $record->isBeingWorkedOn()
-                        && $record->working_user_id !== auth()->id())
-                    ->requiresConfirmation()
-                    ->modalHeading('Das hat gerade jemand anderes in Arbeit')
-                    ->modalDescription(fn (Project $record): string => $record->workingUser?->name
-                        .' sitzt seit '.$record->working_since?->diffForHumans().' daran. Trotzdem übernehmen?')
-                    ->modalSubmitActionLabel('Übernehmen')
-                    ->action(fn (Project $record) => $record->update([
-                        'working_user_id' => auth()->id(),
-                        'working_since' => now(),
-                        'working_source' => 'manual',
-                    ])),
+                Action::make('open_in_logic')
+                    ->label('In Logic öffnen')
+                    ->icon('heroicon-m-play')
+                    ->button()
+                    ->color('gray')
+                    ->size('sm')
+                    ->extraAttributes(['class' => 'ac-play'])
+                    ->visible(fn (Project $record): bool => ! $record->isMissing())
+                    ->url(fn (Project $record): string => $record->openUrl()),
 
                 ActionGroup::make([
-                    Action::make('open_in_logic')
-                        ->label('In Logic öffnen')
-                        ->icon('heroicon-o-arrow-top-right-on-square')
-                        ->visible(fn (Project $record): bool => $record->missing_since === null)
-                        ->url(fn (Project $record): string => 'logicarchive://open?path='
-                            .rawurlencode($record->rel_path)),
-
-                    Action::make('note')
-                        ->label('Notiz')
-                        ->icon('heroicon-o-pencil-square')
-                        ->modalWidth('lg')
-                        ->fillForm(fn (Project $record): array => ['note' => $record->note])
-                        ->schema([
-                            Textarea::make('note')
-                                ->label('Notiz')
-                                ->rows(5)
-                                ->placeholder('Was ist das, was fehlt, was wolltest du damit?'),
+                    Action::make('details')
+                        ->label('Details und Notiz')
+                        ->icon('heroicon-o-eye')
+                        ->modalWidth('4xl')
+                        ->modalHeading(fn (Project $record): string => $record->name)
+                        ->fillForm(fn (Project $record): array => [
+                            'status' => $record->status ?? 'offen',
+                            'note' => $record->note,
                         ])
-                        ->action(fn (Project $record, array $data) => $record->update(['note' => $data['note'] ?: null])),
+                        ->schema(ProjectInfolist::components())
+                        ->modalSubmitAction(false)
+                        ->modalCancelActionLabel('Schließen'),
+
+                    Action::make('work')
+                        ->label('Für mich reservieren')
+                        ->icon('heroicon-o-play-circle')
+                        ->visible(fn (Project $record): bool => ! $record->isBeingWorkedOn())
+                        ->action(fn (Project $record) => $record->update([
+                            'working_user_id' => auth()->id(),
+                            'working_since' => now(),
+                            'working_source' => 'manual',
+                        ])),
+
+                    Action::make('work_done')
+                        ->label('Freigeben')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        // Bei einer Agentensperre hat Freigeben keinen Sinn: Solange
+                        // Logic das Projekt offen hat, kommt sie sofort zurück.
+                        ->visible(fn (Project $record): bool => $record->working_user_id === auth()->id()
+                            && $record->working_source !== 'agent')
+                        ->action(fn (Project $record) => $record->update([
+                            'working_user_id' => null,
+                            'working_since' => null,
+                            'working_source' => null,
+                        ])),
+
+                    Action::make('work_take')
+                        ->label('Übernehmen')
+                        ->icon('heroicon-o-hand-raised')
+                        ->color('warning')
+                        ->visible(fn (Project $record): bool => $record->isBeingWorkedOn()
+                            && $record->working_user_id !== auth()->id())
+                        ->requiresConfirmation()
+                        ->modalHeading('Das hat gerade jemand anderes')
+                        ->modalDescription(fn (Project $record): string => $record->workingUser?->name
+                            .' sitzt seit '.$record->working_since?->diffForHumans().' daran. Trotzdem übernehmen?')
+                        ->modalSubmitActionLabel('Übernehmen')
+                        ->action(fn (Project $record) => $record->update([
+                            'working_user_id' => auth()->id(),
+                            'working_since' => now(),
+                            'working_source' => 'manual',
+                        ])),
 
                     Action::make('comment')
                         ->label('Kommentar')
@@ -215,21 +185,21 @@ class ProjectsTable
                     ->label('Mehr')
                     ->icon('heroicon-m-ellipsis-horizontal'),
             ])
-            ->recordAction('view')
+            ->recordAction(null)
             ->toolbarActions([
-                BulkActionGroup::make([
-                    ...collect(Project::STATES)->map(fn (string $label, string $key): BulkAction => BulkAction::make("set_{$key}")
-                        ->label("auf „{$label}“ setzen")
-                        ->icon('heroicon-o-tag')
-                        ->action(fn (Collection $records) => $records->each->update(['status' => $key]))
-                        ->deselectRecordsAfterCompletion())->values()->all(),
+                Action::make('scan')
+                    ->label('Jetzt scannen')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('gray')
+                    ->action(function (): void {
+                        Artisan::call('archive:scan');
 
-                    BulkAction::make('clear_status')
-                        ->label('Entscheidung zurücknehmen')
-                        ->icon('heroicon-o-arrow-uturn-left')
-                        ->action(fn (Collection $records) => $records->each->update(['status' => null]))
-                        ->deselectRecordsAfterCompletion(),
-                ]),
+                        Notification::make()
+                            ->title('Scan durch')
+                            ->body('Der Ordner wurde eingelesen.')
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->emptyStateHeading('Keine Projekte')
             ->emptyStateDescription('Lauf einmal archive:scan, dann steht hier das Archiv.');

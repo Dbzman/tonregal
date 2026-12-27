@@ -7,20 +7,18 @@
 
     $scanned = $lastScan ? Carbon::parse($lastScan) : null;
 
-    $tiles = [
-        ['Projekte', (string) $total],
-        ['noch offen', (string) $offen],
-        ['auf der Platte', $gb($bytes)],
-        ['auf weg gesetzt', $gb($wegBytes)],
-        ['verschwunden', (string) $missing],
-        ['in Arbeit', (string) $inArbeit],
-        ['zuletzt gescannt', $scanned?->diffForHumans() ?? 'nie'],
-        ['Agenten aktiv', (string) $agents],
+    $facts = [
+        [$current, 'aktuell'],
+        [$open, 'offen'],
+        [$total, 'Projekte'],
+        [$gb($bytes), 'belegt'],
+        [$scanned?->diffForHumans(['syntax' => \Carbon\CarbonInterface::DIFF_ABSOLUTE, 'short' => true]) ?? 'nie', 'seit Scan'],
     ];
 @endphp
 
 {{-- Fragt nur nach, solange der Tab im Vordergrund ist. --}}
-<x-filament::section
+<div
+    class="ac-lcd"
     x-data="{
         timer: null,
         start() {
@@ -42,15 +40,11 @@
     x-on:visibilitychange.document="document.hidden ? stop() : start()"
     x-on:destroy="stop()"
 >
-    <x-slot name="heading">Stand</x-slot>
-    <x-slot name="description">{{ $root }}</x-slot>
-
-    <div class="ac" style="display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
-        @foreach ($tiles as [$label, $value])
-            <div>
-                <div style="font-size:1.25rem;font-weight:600;letter-spacing:-.02em">{{ $value }}</div>
-                <div style="font-size:.75rem;color:var(--ac-dim)">{{ $label }}</div>
-            </div>
-        @endforeach
+    @foreach ($facts as [$value, $label])
+        <div><strong>{{ $value }}</strong><small>{{ $label }}</small></div>
+    @endforeach
+    <div title="Die Menüleisten-App öffnet Projekte in Logic und hält Syncthing so lange an.">
+        <strong><i class="ac-dot @if ($agents > 0) ac-dot-on @endif"></i></strong>
+        <small>{{ $agents > 0 ? 'Mac-App läuft' : 'Mac-App aus' }}</small>
     </div>
-</x-filament::section>
+</div>

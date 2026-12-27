@@ -25,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
         CarbonImmutable::setLocale('de');
 
         FilamentAsset::register([
-            Css::make('archive', asset('css/archive.css')),
+            Css::make('archive', asset('css/archive.css').'?v='.filemtime(public_path('css/archive.css'))),
         ]);
     }
 }
