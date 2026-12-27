@@ -62,6 +62,10 @@ Ein Tag wie `v1.2.3` baut auf GitHub beide Fassungen und legt das Release an. De
 
 Tonregal läuft auch als Web-App, die ist aber nur für den eigenen Rechner oder das eigene Netz gedacht. Stell sie nicht ins Internet.
 
+## Lizenz
+
+[MIT](LICENSE): Du darfst den Code frei benutzen, ändern und weitergeben, solange der Lizenztext dabei bleibt.
+
 ---
 
 Logic Pro ist eine Marke von Apple. Tonregal hat mit Apple nichts zu tun.
