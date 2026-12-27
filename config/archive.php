@@ -73,7 +73,7 @@ return [
     | Wo das eigenständige Programm nach neuen Versionen fragt. Das geht nur,
     | solange das Repository öffentlich ist.
     */
-    'updates' => env('TONREGAL_UPDATES', 'https://api.github.com/repos/Dbzman/logic-organizer/releases/latest'),
+    'updates' => env('TONREGAL_UPDATES', 'https://api.github.com/repos/Dbzman/tonregal/releases/latest'),
 
     /*
     | Breite der abgelegten Fensterbilder in Pixeln.

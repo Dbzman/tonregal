@@ -26,7 +26,7 @@ Status, Notiz und Verlauf stehen in einer kleinen Datei im Projekt selbst (`Reso
 
 ## Installieren
 
-1. Lade unter [Releases](https://github.com/Dbzman/logic-organizer/releases) das passende DMG: `arm64` für Macs mit Apple-Chip, `x64` für Intel-Macs. Die Intel-Fassung ist bisher nicht auf einem echten Intel-Mac getestet.
+1. Lade unter [Releases](https://github.com/Dbzman/tonregal/releases) das passende DMG: `arm64` für Macs mit Apple-Chip, `x64` für Intel-Macs. Die Intel-Fassung ist bisher nicht auf einem echten Intel-Mac getestet.
 2. Zieh Tonregal in den Ordner „Programme“ und öffne es.
 3. macOS blockiert den ersten Start, weil die App keine Entwickler-Signatur von Apple hat. Gib sie in den Systemeinstellungen unter „Datenschutz & Sicherheit“ frei.
 4. Trag deinen Namen ein und wähl den Ordner mit deinen Logic-Projekten.
