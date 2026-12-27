@@ -3,7 +3,7 @@
 @endphp
 
 <div class="ac">
-    <p style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;opacity:.6;margin-bottom:.5rem">
+    <p class="ac-label">
         Verlauf
     </p>
 

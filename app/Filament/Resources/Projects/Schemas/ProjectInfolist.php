@@ -7,7 +7,6 @@ use App\Models\Project;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\ToggleButtons;
-use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Actions;
@@ -30,11 +29,9 @@ class ProjectInfolist
     public static function components(): array
     {
         return [
-            ImageEntry::make('shot')
+            ViewEntry::make('kopf')
                 ->hiddenLabel()
-                ->disk('public')
-                ->visible(fn (Project $record): bool => $record->shot !== null)
-                ->extraImgAttributes(['style' => 'width:100%;height:auto;border-radius:8px'])
+                ->view('filament.infolists.project-head')
                 ->columnSpanFull(),
 
             TextEntry::make('working')
@@ -51,6 +48,8 @@ class ProjectInfolist
                 Action::make('open')
                     ->label('In Logic öffnen')
                     ->icon('heroicon-m-play')
+                    ->color('gray')
+                    ->extraAttributes(['class' => 'ac-play'])
                     ->visible(fn (Project $record): bool => ! $record->isMissing())
                     ->url(fn (Project $record): string => $record->openUrl()),
             ])->columnSpanFull(),
@@ -58,8 +57,8 @@ class ProjectInfolist
             ToggleButtons::make('status')
                 ->label('Entscheidung')
                 ->options(['offen' => 'offen', ...Project::STATES])
-                ->colors(collect(Project::STATE_COLORS)->map(fn (string $hex, string $state): string => "state-{$state}")->all())
                 ->inline()
+                ->extraAttributes(fn (Project $record): array => ['class' => 'ac-choice', 'style' => '--ac-state:'.$record->stateColor()])
                 ->live()
                 ->afterStateUpdated(function (string $state, Project $record, ListProjects $livewire): void {
                     $record->update(['status' => array_key_exists($state, Project::STATES) ? $state : null]);
@@ -81,7 +80,7 @@ class ProjectInfolist
                 ->copyMessage('Pfad kopiert')
                 ->columnSpanFull(),
 
-            Grid::make(['default' => 2, 'md' => 4])->schema([
+            Grid::make(['default' => 2, 'md' => 4])->extraAttributes(['class' => 'ac-facts'])->schema([
                 TextEntry::make('started_at')->label('angefangen')->date('d.m.Y')->placeholder('–'),
                 TextEntry::make('saved_at')->label('zuletzt gespeichert')->dateTime('d.m.Y H:i')->placeholder('–'),
                 TextEntry::make('tracks')->label('Spuren')->placeholder('–'),
@@ -102,7 +101,8 @@ class ProjectInfolist
                         ? number_format(($record->family_bytes ?? 0) / 1_000_000_000, 1, ',', '.').' GB'
                         : '–'),
                 TextEntry::make('missing_since')->label('verschwunden')
-                    ->dateTime('d.m.Y')->placeholder('nein'),
+                    ->dateTime('d.m.Y')
+                    ->visible(fn (Project $record): bool => $record->isMissing()),
             ]),
 
             TextEntry::make('alternatives_list')

@@ -110,7 +110,8 @@ class ProjectsTable
                     Action::make('details')
                         ->label('Details und Notiz')
                         ->icon('heroicon-o-eye')
-                        ->modalWidth('4xl')
+                        ->modalWidth('3xl')
+                        ->extraModalWindowAttributes(['class' => 'ac-modal ac-modal-project'])
                         ->modalHeading(fn (Project $record): string => $record->name)
                         ->fillForm(fn (Project $record): array => [
                             'status' => $record->status ?? 'offen',
@@ -165,6 +166,7 @@ class ProjectsTable
                         ->label('Kommentar')
                         ->icon('heroicon-o-chat-bubble-left-right')
                         ->modalWidth('lg')
+                        ->extraModalWindowAttributes(['class' => 'ac-modal'])
                         ->modalSubmitActionLabel('Abschicken')
                         ->schema([
                             Textarea::make('body')

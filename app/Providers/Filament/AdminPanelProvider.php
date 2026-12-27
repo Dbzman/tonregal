@@ -38,9 +38,6 @@ class AdminPanelProvider extends PanelProvider
             ->login(config('archive.simple_login') ? ChooseUser::class : Login::class)
             ->colors([
                 'primary' => Color::hex(Project::STATE_COLORS['fertig']),
-                ...collect(Project::STATE_COLORS)
-                    ->mapWithKeys(fn (string $hex, string $state): array => ["state-{$state}" => Color::hex($hex)])
-                    ->all(),
             ])
             // Dunkel wie Logic, damit die Fensterbilder nicht aus einer weißen
             // Seite herausstechen.

@@ -50,7 +50,11 @@ html.dark{--gray-950:#1c1d1f;--gray-900:#292b2e;--gray-800:#383b3f}
   border-radius:50%;background:var(--ac-state)}
 
 /* Kachel: Bild und Name öffnen die Details */
-.fi-ta-record:has(.ac){background:#292b2e}
+.fi-ta-record:has(.ac){background:#42454a!important;--tw-ring-color:transparent;box-shadow:0 1px 2px #0006!important;
+  transition:background-color .12s}
+.fi-ta-record:has(.ac):hover{background:#4a4e54!important}
+html.dark .fi-ta-record .ac{--ac-dim:#c3c7cc;--ac-faint:#aeb3b9;--ac-chip:#2a2c2f;--ac-fam-bg:#2a2c2f;--ac-fam:#f0b878}
+.fi-ta-record .ac-play{background:#2a2c2f!important}
 .fi-ta-record:has(.ac) .fi-ta-record-content{padding:0!important}
 .fi-ta-record:has(.ac) .fi-ta-record-content-ctn{padding:0!important;min-width:0;width:100%}
 .fi-ta-record:has(.ac) .fi-ta-actions{justify-content:space-between;padding:10px 12px 12px!important}
@@ -66,3 +70,29 @@ html.dark{--gray-950:#1c1d1f;--gray-900:#292b2e;--gray-800:#383b3f}
 .ac-play svg{color:#5fc26b!important}
 .ac-play:hover{background:#5fc26b!important;color:#0d1a0f!important}
 .ac-play:hover svg{color:#0d1a0f!important}
+
+/* Fenster: dieselbe Fläche wie die Karte, Felder und Fakten dunkel eingelassen */
+html.dark .ac-modal{background:#42454a!important;--tw-ring-color:transparent}
+html.dark .ac-modal .ac{--ac-dim:#c3c7cc;--ac-faint:#aeb3b9}
+.ac-modal .fi-modal-footer,.ac-modal .fi-modal-header{background:transparent!important}
+.ac-modal .fi-in-entry-label,.ac-modal .fi-fo-field-label-content,.ac-label{font-size:12.5px;font-weight:400;color:#c3c7cc!important}
+.ac-label{margin:0 0 6px}
+.ac-modal .fi-input-wrp{background:#2a2c2f!important;--tw-ring-color:transparent}
+.ac-modal .fi-input-wrp textarea::placeholder{color:#a4a8ae}
+.ac-modal .fi-btn:not(.fi-color):not(.ac-play){background:#2a2c2f!important;--tw-ring-color:transparent}
+.ac-play{background:#2a2c2f!important;--tw-ring-color:transparent}
+.ac-facts{background:#2a2c2f;border-radius:8px;padding:14px 16px}
+.ac-facts .fi-in-entry-label{color:#a4a8ae!important}
+/* Kopf wie auf der Karte: Bild randlos, darunter Punkt und Name. Der
+   Filament-Titel bleibt nur für Vorleseprogramme. */
+.ac-modal-project .fi-modal-header{padding:0!important;height:0}
+.ac-modal-project .fi-modal-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ac-modal-project .fi-modal-close-btn{z-index:3;background:#1c1d1fcc;border-radius:50%;color:#fff}
+.ac-modal-project .fi-modal-content{padding-top:0!important}
+.ac-hero{display:block;width:calc(100% + 48px);max-width:none;margin:0 -24px;border-radius:11px 11px 0 0}
+.ac-title{display:flex;align-items:center;gap:10px;margin:18px 0 0;font-size:20px;font-weight:600;line-height:1.3}
+.ac-title .ac-bubble{width:12px;height:12px}
+/* Der gewählte Zustand trägt genau die Farbe seines Punkts */
+.ac-choice button{background:#2a2c2f!important;color:#fff!important;--tw-ring-color:transparent!important;box-shadow:none}
+.ac-choice button:hover{background:#1f2123!important}
+.ac-choice button[aria-pressed=true]{background:var(--ac-state)!important;color:#111315!important}
