@@ -51,20 +51,13 @@ class Activity extends Model
      */
     public function sentence(): string
     {
-        $states = [
-            'bounce' => 'bouncen',
-            'material' => 'Material',
-            'archiv' => 'Archiv',
-            'weg' => 'weg',
-        ];
-
         $to = $this->meta['to'] ?? null;
 
         return match ($this->kind) {
             'comment' => 'hat kommentiert',
             'status' => $to === null
                 ? 'hat die Entscheidung zurückgenommen'
-                : 'hat auf „'.($states[$to] ?? $to).'“ gesetzt',
+                : 'hat auf „'.(Project::STATES[$to] ?? $to).'“ gesetzt',
             'note' => $this->body === null ? 'hat die Notiz gelöscht' : 'hat die Notiz geändert',
             'file' => 'hat die Dateien geändert',
             'conflict' => 'hat es in Logic offen, obwohl '

@@ -8,6 +8,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Project extends Model
 {
+    /**
+     * Mögliche Entscheidungen zu einem Projekt, mit Beschriftung.
+     *
+     * @var array<string, string>
+     */
+    public const STATES = [
+        'eingang' => 'Eingang',
+        'aktuell' => 'aktuell',
+        'bounce' => 'bouncen',
+        'fertig' => 'fertig',
+        'material' => 'Material',
+        'archiv' => 'Archiv',
+        'weg' => 'weg',
+    ];
+
     protected $guarded = [];
 
     /**

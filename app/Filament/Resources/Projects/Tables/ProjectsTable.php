@@ -22,16 +22,6 @@ use Illuminate\Support\Collection;
 class ProjectsTable
 {
     /**
-     * @var array<string, string>
-     */
-    public const STATES = [
-        'bounce' => 'bouncen',
-        'material' => 'Material',
-        'archiv' => 'Archiv',
-        'weg' => 'weg',
-    ];
-
-    /**
      * Spalten, die nur für die Sortierauswahl existieren.
      *
      * @param  array<string, string>  $columns
@@ -64,7 +54,7 @@ class ProjectsTable
 
                     SelectColumn::make('status')
                         ->label('Entscheidung')
-                        ->options(self::STATES)
+                        ->options(Project::STATES)
                         ->placeholder('offen')
                         ->selectablePlaceholder(),
                     // Nur damit sie in der Sortierauswahl auftauchen; in der
@@ -104,7 +94,7 @@ class ProjectsTable
 
                 SelectFilter::make('status')
                     ->label('Entscheidung')
-                    ->options(self::STATES)
+                    ->options(Project::STATES)
                     ->placeholder('alle'),
 
                 TernaryFilter::make('offen')
@@ -228,7 +218,7 @@ class ProjectsTable
             ->recordAction('view')
             ->toolbarActions([
                 BulkActionGroup::make([
-                    ...collect(self::STATES)->map(fn (string $label, string $key): BulkAction => BulkAction::make("set_{$key}")
+                    ...collect(Project::STATES)->map(fn (string $label, string $key): BulkAction => BulkAction::make("set_{$key}")
                         ->label("auf „{$label}“ setzen")
                         ->icon('heroicon-o-tag')
                         ->action(fn (Collection $records) => $records->each->update(['status' => $key]))
