@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\Activity;
 use App\Models\Project;
+use App\Observers\ActivityObserver;
 use App\Observers\ProjectObserver;
 use Carbon\CarbonImmutable;
 use Filament\Support\Assets\Css;
@@ -21,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Project::observe(ProjectObserver::class);
+        Activity::observe(ActivityObserver::class);
 
         Carbon::setLocale('de');
         CarbonImmutable::setLocale('de');

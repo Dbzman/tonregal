@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Project;
+use App\Support\ProjectFile;
 use CFPropertyList\CFPropertyList;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -19,6 +20,8 @@ class ScanArchive extends Command
     protected $description = 'Liest das Logic-Archiv ein und gleicht es mit der Datenbank ab';
 
     private string $root;
+
+    private ProjectFile $file;
 
     /**
      * Audiodateinamen je Projekt-Id, für die Variantenerkennung.
@@ -42,8 +45,10 @@ class ScanArchive extends Command
      */
     private array $idOwners = [];
 
-    public function handle(): int
+    public function handle(ProjectFile $file): int
     {
+        $this->file = $file;
+
         // Zwei Läufe in einem Prozess (Scheduler, Worker, Tests) dürfen sich
         // nicht gegenseitig den Zustand verderben.
         $this->seen = [];
@@ -204,7 +209,7 @@ class ScanArchive extends Command
 
         $this->audioSets[$project->id] = $audio;
 
-        $this->syncId($project, $dir);
+        $this->syncFile($project, $dir);
 
         return $project->id;
     }
@@ -260,7 +265,7 @@ class ScanArchive extends Command
         $owners = [];
 
         foreach ($packages as $dir) {
-            $uid = $this->readId($dir);
+            $uid = $this->file->readId($dir);
 
             if ($uid === null) {
                 continue;
@@ -279,7 +284,7 @@ class ScanArchive extends Command
      */
     private function ownId(string $dir): ?string
     {
-        $uid = $this->readId($dir);
+        $uid = $this->file->readId($dir);
 
         return $uid !== null && $this->idOwners[$uid] === $dir ? $uid : null;
     }
@@ -291,32 +296,27 @@ class ScanArchive extends Command
     }
 
     /**
-     * Bringt ID-Datei und Eintrag zusammen. Eine eigene ID im Paket gilt,
+     * Bringt Projektdatei und Eintrag zusammen. Eine eigene ID im Paket gilt,
      * eine fehlende oder mitkopierte wird ersetzt, falls das erlaubt ist.
+     * Danach gewinnt bei Status, Notiz und Verlauf der neuere Stand.
      */
-    private function syncId(Project $project, string $dir): void
+    private function syncFile(Project $project, string $dir): void
     {
         $uid = $this->ownId($dir);
 
         if ($uid === null && config('archive.write_ids')) {
-            $uid = $this->writeId($dir, $project->uid ?? (string) Str::uuid());
-        }
+            $project->uid ??= (string) Str::uuid();
 
-        if ($uid !== null && $uid !== $project->uid) {
+            if ($this->file->write($dir, $project)) {
+                $project->save();
+            } else {
+                $project->uid = $project->getOriginal('uid');
+            }
+        } elseif ($uid !== null && $uid !== $project->uid) {
             $project->update(['uid' => $uid]);
         }
-    }
 
-    private function readId(string $dir): ?string
-    {
-        $file = $dir.'/Resources/.archive-id';
-
-        return is_file($file) ? trim((string) file_get_contents($file)) ?: null : null;
-    }
-
-    private function writeId(string $dir, string $uid): ?string
-    {
-        return @file_put_contents($dir.'/Resources/.archive-id', $uid) !== false ? $uid : null;
+        $this->file->sync($dir, $project);
     }
 
     private function newestVariant(string $dir): ?string

@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\Project;
+use App\Support\ProjectFile;
 
 class ProjectObserver
 {
@@ -27,6 +28,10 @@ class ProjectObserver
 
         if ($project->wasChanged('note')) {
             $this->record($project, 'note', $project->note);
+        }
+
+        if ($project->wasChanged(['status', 'note'])) {
+            app(ProjectFile::class)->changed($project);
         }
     }
 

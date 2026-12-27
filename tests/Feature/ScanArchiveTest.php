@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Project;
+use App\Support\ProjectFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -455,7 +456,7 @@ class ScanArchiveTest extends TestCase
 
     private function idOf(string $relPath): string
     {
-        return File::get($this->root.'/'.$relPath.'/Resources/.archive-id');
+        return (string) app(ProjectFile::class)->readId($this->root.'/'.$relPath);
     }
 
     /**

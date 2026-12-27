@@ -41,6 +41,11 @@ class Activity extends Model
             return $this->user->name;
         }
 
+        // Aus der Projektdatei gelesen, aber hier gibt es niemanden mit dem Namen.
+        if ($this->meta['by'] ?? null) {
+            return $this->meta['by'];
+        }
+
         $device = $this->meta['device'] ?? null;
 
         return $device ? "Gerät {$device}" : 'unbekannt';
