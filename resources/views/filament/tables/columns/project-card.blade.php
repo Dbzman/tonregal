@@ -22,7 +22,7 @@
     <div class="ac-body">
 
     <p class="ac-meta">
-        <span>{{ $p->saved_at?->format('d.m.Y') ?? 'ohne Datum' }}</span>
+        <span>{{ $p->saved_at?->timezone(config('app.display_timezone'))->format('d.m.Y') ?? 'ohne Datum' }}</span>
         <span>{{ $p->tracks ?? '–' }} Spuren</span>
         <span>{{ $p->sizeForHumans() }}</span>
     </p>
@@ -34,7 +34,7 @@
             </span>
         @endif
         @if ($p->missing_since)
-            <span class="ac-flag ac-is-warn">verschwunden seit {{ $p->missing_since->format('d.m.Y') }}</span>
+            <span class="ac-flag ac-is-warn">verschwunden seit {{ $p->missing_since->timezone(config('app.display_timezone'))->format('d.m.Y') }}</span>
         @endif
         @if ($p->incomplete)<span class="ac-flag ac-is-warn">unvollständig</span>@endif
         @if ($p->family)<span class="ac-flag ac-is-fam">hat Verwandte</span>@endif

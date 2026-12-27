@@ -14,7 +14,7 @@
             @foreach ($activities as $activity)
                 <li style="display:flex;gap:.6rem;align-items:baseline">
                     <span style="font:11px ui-monospace,monospace;color:var(--ac-faint);white-space:nowrap;min-width:9ch">
-                        {{ $activity->created_at->format('d.m. H:i') }}
+                        {{ $activity->created_at->timezone(config('app.display_timezone'))->format('d.m. H:i') }}
                     </span>
                     <span style="font-size:.875rem">
                         <strong>{{ $activity->actor() }}</strong>

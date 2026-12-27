@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Gespeichert wird in UTC, angezeigt in dieser Zeit.
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Europe/Berlin'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

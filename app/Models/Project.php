@@ -9,11 +9,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Project extends Model
 {
     /**
-     * Mögliche Entscheidungen zu einem Projekt, mit Beschriftung.
-     *
-     * @var array<string, string>
-     */
-    /**
      * Farben der Zustände, angelehnt an die Regionen in Logic. „offen" steht
      * für „noch nichts entschieden", in der Datenbank ist das null.
      */
@@ -27,6 +22,11 @@ class Project extends Model
         'weg' => '#de7467',
     ];
 
+    /**
+     * Mögliche Entscheidungen zu einem Projekt, mit Beschriftung.
+     *
+     * @var array<string, string>
+     */
     public const STATES = [
         'aktuell' => 'aktuell',
         'bounce' => 'bouncen',

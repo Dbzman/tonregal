@@ -7,6 +7,7 @@ use App\Observers\ProjectObserver;
 use Carbon\CarbonImmutable;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
+use Filament\Support\Facades\FilamentTimezone;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\ServiceProvider;
 
@@ -23,6 +24,8 @@ class AppServiceProvider extends ServiceProvider
 
         Carbon::setLocale('de');
         CarbonImmutable::setLocale('de');
+
+        FilamentTimezone::set(config('app.display_timezone'));
 
         FilamentAsset::register([
             Css::make('archive', asset('css/archive.css').'?v='.filemtime(public_path('css/archive.css'))),

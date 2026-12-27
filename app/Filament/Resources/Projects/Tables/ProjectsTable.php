@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Projects\Tables;
 
+use App\Filament\Pages\Cleanup;
 use App\Filament\Resources\Projects\Schemas\ProjectInfolist;
 use App\Models\Project;
 use Filament\Actions\Action;
@@ -189,6 +190,11 @@ class ProjectsTable
             ])
             ->recordAction(null)
             ->toolbarActions([
+                Action::make('cleanup')
+                    ->label('Aufräumen')
+                    ->icon('heroicon-o-sparkles')
+                    ->color('gray')
+                    ->url(fn (): string => Cleanup::getUrl()),
                 Action::make('scan')
                     ->label('Jetzt scannen')
                     ->icon('heroicon-o-arrow-path')
