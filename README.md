@@ -1,58 +1,67 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+<p align="center"><img src="public/logo.svg" width="112" height="112" alt="Logo von Tonregal"></p>
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+<h1 align="center">Tonregal</h1>
 
-## About Laravel
+<p align="center">Ordnung in Logic-Pro-Projekten, allein oder zu zweit.</p>
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Warum es das gibt
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Bei mir haben sich über die Jahre sehr viele Logic-Projekte angesammelt: angefangene Songs, Schnipsel, Kopien von Kopien, fertige Stücke. Im Finder sehen sie alle gleich aus. Ich wusste nicht mehr, was wovon die richtige Fassung ist, woran ich zuletzt saß und was eigentlich weg kann.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Dazu kam, dass ich die Projekte mit einem Freund teile. Öffnen zwei Leute dasselbe Projekt und sichern beide, gibt es zwei Fassungen, und im schlimmsten Fall geht Arbeit verloren.
 
-## Learning Laravel
+Tonregal ist meine Lösung dafür. Ich habe es für mich gebaut, aber vielleicht hilft es dir auch.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Was es kann
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- **Übersicht mit Bildern:** Jedes Projekt erscheint mit seinem Logic-Fenster als Vorschau, dazu Spuren, Größe und Datum.
+- **Ein Status je Projekt:** aktuell, bouncen, fertig, Material, Archiv oder weg, dazu eine Notiz. Alles ohne Status ist noch offen.
+- **Aufräumen per Taste:** ein Projekt nach dem anderen ansehen und entscheiden, oder verwandte Fassungen vergleichen.
+- **Direkt in Logic öffnen:** ein Klick genügt.
+- **Sehen, wer woran sitzt:** Hat jemand anderes das Projekt gerade offen, fragt Tonregal vorher nach.
+- **Verträgt sich mit Syncthing:** Solange ein Projekt offen ist, pausiert der Abgleich dieses Ordners.
+- **Kein Server nötig:** Die App läuft auf deinem Mac und sitzt nach dem Schließen in der Menüleiste.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+Status, Notiz und Verlauf stehen in einer kleinen Datei im Projekt selbst (`Resources/.archive-id`). Sie wandern also mit, wenn du es verschiebst, umbenennst oder teilst. Die Datenbank ist nur ein Zwischenspeicher.
 
-## Agentic Development
+## Installieren
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+1. Lade unter [Releases](https://github.com/Dbzman/logic-organizer/releases) das passende DMG: `arm64` für Macs mit Apple-Chip, `x64` für Intel-Macs. Die Intel-Fassung ist bisher nicht auf einem echten Intel-Mac getestet.
+2. Zieh Tonregal in den Ordner „Programme“ und öffne es.
+3. macOS blockiert den ersten Start, weil die App keine Entwickler-Signatur von Apple hat. Gib sie in den Systemeinstellungen unter „Datenschutz & Sicherheit“ frei.
+4. Trag deinen Namen ein und wähl den Ordner mit deinen Logic-Projekten.
+
+Neue Versionen bietet Tonregal danach von selbst an. Dafür fragt es ab und zu bei GitHub nach und schickt dabei nichts über dich oder deine Projekte mit.
+
+> [!IMPORTANT]
+> Hab immer ein Backup deiner Projekte. Ein Abgleich mit Syncthing oder einer Cloud ist keins.
+
+## Zu zweit benutzen
+
+Die Projekte gleicht ihr selbst ab, zum Beispiel mit [Syncthing](https://syncthing.net). Für den Live-Status braucht ihr einen zweiten, kleinen gemeinsamen Ordner außerhalb der Projekte. Den wählt ihr in Tonregal unter „Name und Ordner“ aus.
+
+## Mit KI gebaut
+
+Tonregal ist zusammen mit [Claude Code](https://claude.com/claude-code) entstanden. Den Code hat die KI geschrieben. Von mir kommen die Idee, die Entscheidungen und die Rückmeldungen aus dem Ausprobieren. Es gibt automatische Tests, aber keine Garantie: Benutzung auf eigene Gefahr.
+
+## Entwickeln
+
+Gebaut mit Laravel, Filament und NativePHP. Du brauchst einen Mac mit PHP 8.5, Composer und Node.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan test --compact
+./mac/app-bauen.sh
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Die letzte Zeile baut die App nach `nativephp/electron/dist`, mit `x64` dahinter für Intel-Macs.
 
-## Contributing
+Ein Tag wie `v1.2.3` baut auf GitHub beide Fassungen und legt das Release an. Der Text des Tags steht später im Update-Fenster der App.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Tonregal läuft auch als Web-App, die ist aber nur für den eigenen Rechner oder das eigene Netz gedacht. Stell sie nicht ins Internet.
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Logic Pro ist eine Marke von Apple. Tonregal hat mit Apple nichts zu tun.
