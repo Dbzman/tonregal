@@ -24,7 +24,7 @@ class StatusMenu
 
     private const SYNCTHING_KNOWN = 'syncthing.bekannt';
 
-    public function __construct(private OpenInLogic $logic, private LiveStatus $live, private MainWindow $window) {}
+    public function __construct(private OpenInLogic $logic, private LiveStatus $live, private MainWindow $window, private SyncPause $pause, private LocalSetup $setup) {}
 
     /**
      * NativePHP meldet den Start auch, wenn jemand die laufende App erneut
@@ -89,8 +89,16 @@ class StatusMenu
         match ($event->item['id'] ?? null) {
             'oeffnen' => $this->window->open(),
             'autostart' => $this->setAutostart((bool) ($event->item['checked'] ?? false)),
+            'abgleich' => $this->setPausesSync((bool) ($event->item['checked'] ?? false)),
             default => null,
         };
+    }
+
+    private function setPausesSync(bool $on): void
+    {
+        $this->setup->setPausesSync($on);
+        $this->pause->apply($this->live->withOpening($this->logic->projects()));
+        $this->refresh(force: true);
     }
 
     private function setAutostart(bool $on): void
@@ -128,13 +136,24 @@ class StatusMenu
         }
 
         $syncthing = $this->syncthing();
+        $sync = $syncthing ? $this->pause->state() : null;
 
         if ($syncthing !== null) {
-            $menu->add(Menu::label($syncthing ? 'Syncthing läuft' : 'Syncthing läuft nicht')->disabled());
+            $menu->add(Menu::label(match (true) {
+                ! $syncthing => 'Syncthing läuft nicht',
+                $sync === 'von-uns' => 'Syncthing pausiert, solange das Projekt offen ist',
+                $sync === 'von-hand' => 'Syncthing von Hand pausiert',
+                default => 'Syncthing läuft',
+            })->disabled());
+        }
+
+        $menu->add(Menu::separator());
+
+        if ($sync !== null) {
+            $menu->add(Menu::checkbox('Syncthing pausieren, wenn ein Projekt offen ist', $this->setup->pausesSync())->id('abgleich'));
         }
 
         return $menu
-            ->add(Menu::separator())
             ->add(Menu::checkbox('Beim Anmelden starten', App::openAtLogin())->id('autostart'))
             ->add(Menu::separator())
             ->add(Menu::quit('Tonregal beenden'));

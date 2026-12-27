@@ -5,6 +5,7 @@ use App\Support\LiveStatus;
 use App\Support\LocalSetup;
 use App\Support\OpenInLogic;
 use App\Support\StatusMenu;
+use App\Support\SyncPause;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,8 +16,12 @@ Artisan::command('inspire', function () {
 
 // Vor dem Menü, damit es den neuen Stand zeigt.
 Schedule::call(function (): void {
-    app(LiveStatus::class)->publish(app(OpenInLogic::class)->projects());
-    app(LiveStatus::class)->warnAboutCollisions();
+    $open = app(OpenInLogic::class)->projects();
+    $live = app(LiveStatus::class);
+
+    app(SyncPause::class)->apply($live->withOpening($open));
+    $live->publish($open);
+    $live->warnAboutCollisions();
 })
     ->name('livestatus')
     ->everyMinute()

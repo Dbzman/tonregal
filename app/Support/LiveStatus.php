@@ -324,10 +324,12 @@ class LiveStatus
     }
 
     /**
+     * Was offen ist, samt dem, was Logic gerade erst öffnet.
+     *
      * @param  list<string>  $open
      * @return list<string>
      */
-    private function withOpening(array $open): array
+    public function withOpening(array $open): array
     {
         $opening = array_filter(Cache::get(self::OPENING, []), fn (int $at): bool => $at > now()->getTimestamp() - self::OPENING_SECONDS);
         $all = array_values(array_unique([...$open, ...array_keys($opening)]));

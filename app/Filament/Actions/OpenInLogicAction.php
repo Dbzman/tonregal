@@ -5,6 +5,8 @@ namespace App\Filament\Actions;
 use App\Models\Project;
 use App\Support\LiveStatus;
 use App\Support\LocalSetup;
+use App\Support\OpenInLogic;
+use App\Support\SyncPause;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Native\Desktop\Facades\Shell;
@@ -40,9 +42,14 @@ class OpenInLogicAction
     {
         $path = rtrim((string) config('archive.root'), '/').'/'.$project->rel_path;
 
-        $error = str_ends_with($path, '.logicx') && is_dir($path)
-            ? Shell::openFile($path)
-            : 'Das Projekt liegt nicht mehr dort.';
+        $exists = str_ends_with($path, '.logicx') && is_dir($path);
+
+        if ($exists) {
+            // Vor dem Öffnen, damit Syncthing nicht mehr dazwischenschreibt.
+            app(SyncPause::class)->apply([...app(OpenInLogic::class)->projects(), $project->rel_path]);
+        }
+
+        $error = $exists ? Shell::openFile($path) : 'Das Projekt liegt nicht mehr dort.';
 
         if ($error !== '') {
             Notification::make()->title('Logic konnte das Projekt nicht öffnen')->body($error)->danger()->send();

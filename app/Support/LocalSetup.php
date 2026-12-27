@@ -53,6 +53,22 @@ class LocalSetup
         return $data['machine'];
     }
 
+    /**
+     * Ob der Abgleich ruht, solange ein Projekt offen ist.
+     */
+    public function pausesSync(): bool
+    {
+        return ($this->read()['abgleich'] ?? null) !== 'laeuft-weiter';
+    }
+
+    public function setPausesSync(bool $pauses): void
+    {
+        $data = $this->read();
+        unset($data['abgleich']);
+
+        $this->write($pauses ? $data : [...$data, 'abgleich' => 'laeuft-weiter']);
+    }
+
     public function complete(): bool
     {
         return $this->name() !== null && $this->root() !== null && is_dir($this->root());
@@ -65,6 +81,7 @@ class LocalSetup
             'root' => rtrim($root, '/'),
             'live' => rtrim((string) $live, '/'),
             'machine' => $this->machine(),
+            'abgleich' => $this->read()['abgleich'] ?? null,
         ]));
 
         $this->apply();
@@ -96,7 +113,7 @@ class LocalSetup
     }
 
     /**
-     * @return array{name?: string, root?: string, live?: string, machine?: string}
+     * @return array{name?: string, root?: string, live?: string, machine?: string, abgleich?: string}
      */
     private function read(): array
     {
