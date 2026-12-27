@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\LiveStatus;
+use App\Support\LocalSetup;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -60,7 +62,7 @@ class Project extends Model
      */
     public function activities(): HasMany
     {
-        return $this->hasMany(Activity::class)->latest('id');
+        return $this->hasMany(Activity::class)->latest()->latest('id');
     }
 
     /**
@@ -76,6 +78,28 @@ class Project extends Model
         return $this->working_user_id !== null;
     }
 
+    /**
+     * Sätze dazu, wer daran sitzt: „Offen bei Anna seit 14:20."
+     *
+     * @return list<string>
+     */
+    public function occupancy(bool $others = false): array
+    {
+        $status = app(LiveStatus::class);
+
+        return array_map(function (array $occupant): string {
+            $since = $occupant['since']->copy()->timezone(config('app.display_timezone'));
+            $when = $since->isToday() ? $since->format('H:i') : $since->isoFormat('dd, HH:mm');
+
+            return match (true) {
+                $occupant['kind'] === 'reserved' => ($occupant['here'] ? 'Von dir' : 'Von '.$occupant['name'])." reserviert seit {$when}.",
+                $occupant['here'] => "Hier offen seit {$when}.",
+                $occupant['stale'] => "Zuletzt offen bei {$occupant['name']}, der Rechner meldet sich nicht mehr.",
+                default => "Offen bei {$occupant['name']} seit {$when}.",
+            };
+        }, $others ? $status->others($this) : $status->occupants($this));
+    }
+
     public function stateColor(): string
     {
         return self::STATE_COLORS[$this->status ?? 'offen'] ?? self::STATE_COLORS['offen'];
@@ -87,11 +111,20 @@ class Project extends Model
     }
 
     /**
-     * Öffnet das Projekt über die Menüleisten-App in Logic.
+     * Link an die Menüleisten-App. Das eigenständige Programm öffnet selbst,
+     * siehe OpenInLogicAction.
      */
     public function openUrl(): string
     {
         return 'logicarchive://open?path='.rawurlencode($this->rel_path);
+    }
+
+    /**
+     * Adresse eines abgelegten Fensterbilds.
+     */
+    public static function previewUrl(string $path): string
+    {
+        return LocalSetup::active() ? route('preview', $path) : asset('storage/'.$path);
     }
 
     public function isMissing(): bool

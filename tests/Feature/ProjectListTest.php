@@ -59,6 +59,14 @@ class ProjectListTest extends TestCase
             ->assertCanNotSeeTableRecords([$open]);
     }
 
+    public function test_an_empty_list_shows_what_arrives_later(): void
+    {
+        $list = Livewire::test(ListProjects::class)->assertDontSee('Vom Kumpel');
+        Project::create(['name' => 'Vom Kumpel', 'rel_path' => 'Vom Kumpel.logicx', 'folder' => '/']);
+
+        $list->dispatch('projects-check')->assertSee('Vom Kumpel');
+    }
+
     public function test_each_state_has_its_tab(): void
     {
         $current = $this->project('Aktuelles', ['status' => 'aktuell']);

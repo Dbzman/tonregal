@@ -3,6 +3,8 @@
 namespace App\Observers;
 
 use App\Models\Project;
+use App\Support\LiveStatus;
+use App\Support\LocalSetup;
 use App\Support\ProjectFile;
 
 class ProjectObserver
@@ -24,6 +26,10 @@ class ProjectObserver
             $this->record($project, 'work', null, [
                 'to' => $project->working_user_id === null ? 'frei' : 'belegt',
             ]);
+        }
+
+        if (LocalSetup::active() && $project->wasChanged('working_user_id')) {
+            app(LiveStatus::class)->publish();
         }
 
         if ($project->wasChanged('note')) {

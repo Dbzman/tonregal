@@ -1,0 +1,53 @@
+#!/bin/bash
+#
+# Baut Tonregal als eigenständiges Programm samt DMG zum Weitergeben.
+#
+#   ./mac/app-bauen.sh          für Macs mit Apple-Chip
+#   ./mac/app-bauen.sh x64      für Macs mit Intel-Chip
+#
+# Ohne Entwickler-ID wird nur ad-hoc signiert. Wer die App bekommt, muss sie
+# beim ersten Start einmal in den Systemeinstellungen unter „Datenschutz &
+# Sicherheit" freigeben.
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+ARCH="${1:-arm64}"
+DIST="nativephp/electron/dist"
+[ "$ARCH" = "x64" ] && ORDNER="$DIST/mac" || ORDNER="$DIST/mac-$ARCH"
+APP="$ORDNER/Tonregal.app"
+
+rm -rf "$DIST"
+
+# Signiert wird unten selbst: electron-builder lässt ohne Entwickler-ID eine
+# halbe Signatur stehen, und macOS hält die App dann für beschädigt.
+CSC_IDENTITY_AUTO_DISCOVERY=false php artisan native:build mac "$ARCH" --no-interaction
+
+codesign --force --deep --sign - "$APP"
+codesign --verify --deep --strict "$APP"
+
+# Die mitgebauten Pakete enthalten noch die unsignierte App.
+rm -f "$DIST"/*.dmg "$DIST"/*.zip "$DIST"/*.blockmap
+
+INHALT="$(mktemp -d)"
+trap 'rm -rf "$INHALT" "$INHALT.dmg"' EXIT
+ditto "$APP" "$INHALT/Tonregal.app"
+ln -s /Applications "$INHALT/Programme"
+
+# hdiutil scheitert gelegentlich ohne erkennbaren Grund und klappt beim
+# nächsten Mal.
+mehrmals() {
+    for versuch in 1 2 3; do
+        "$@" && return 0
+        echo "Versuch $versuch fehlgeschlagen: $*" >&2
+        sleep 3
+    done
+    return 1
+}
+
+# In zwei Schritten: Direkt mit ULMO angelegt wird die Datei viel größer.
+mehrmals hdiutil create -ov -volname Tonregal -srcfolder "$INHALT" -format UDRO "$INHALT.dmg"
+mehrmals hdiutil convert "$INHALT.dmg" -format ULMO -ov -o "$DIST/Tonregal-$ARCH.dmg"
+
+echo "Fertig: $(pwd)/$DIST/Tonregal-$ARCH.dmg"

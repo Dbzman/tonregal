@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Project;
+use App\Support\Packages;
 use App\Support\ProjectFile;
 use CFPropertyList\CFPropertyList;
 use Illuminate\Console\Command;
@@ -62,7 +63,7 @@ class ScanArchive extends Command
             return self::FAILURE;
         }
 
-        $packages = $this->findPackages($this->root);
+        $packages = Packages::in($this->root);
         $this->line(count($packages).' Projekte im Ordner gefunden.');
 
         $this->idOwners = $this->assignIds($packages);
@@ -103,38 +104,6 @@ class ScanArchive extends Command
         ]);
 
         return self::SUCCESS;
-    }
-
-    /**
-     * Alle .logicx-Pakete unterhalb eines Verzeichnisses, ohne hineinzusteigen.
-     *
-     * @return array<int, string>
-     */
-    private function findPackages(string $dir): array
-    {
-        $out = [];
-
-        foreach (@scandir($dir) ?: [] as $entry) {
-            if ($entry === '.' || $entry === '..' || str_starts_with($entry, '.')) {
-                continue;
-            }
-
-            $path = $dir.'/'.$entry;
-
-            if (! is_dir($path)) {
-                continue;
-            }
-
-            if (str_ends_with($entry, '.logicx')) {
-                $out[] = $path;
-
-                continue;
-            }
-
-            $out = array_merge($out, $this->findPackages($path));
-        }
-
-        return $out;
     }
 
     private function syncPackage(string $dir): int
@@ -298,7 +267,7 @@ class ScanArchive extends Command
     /**
      * Bringt Projektdatei und Eintrag zusammen. Eine eigene ID im Paket gilt,
      * eine fehlende oder mitkopierte wird ersetzt, falls das erlaubt ist.
-     * Danach gewinnt bei Status, Notiz und Verlauf der neuere Stand.
+     * Danach werden Status, Notiz und Verlauf zusammengeführt.
      */
     private function syncFile(Project $project, string $dir): void
     {

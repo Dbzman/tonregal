@@ -25,6 +25,7 @@ html.dark .ac{--ac-line:#333944;--ac-dim:#98a1ad;--ac-faint:#6f7884;--ac-shot:#0
 .ac-sort-only{display:none!important}
 .ac-flag.ac-is-work{background:#2f6f45;color:#fff}
 html.dark .ac-flag.ac-is-work{background:#79bb8e;color:#10140f}
+.ac-flag.ac-is-busy{background:#e3bd45;color:#15130a}
 
 /* Grundtöne wie im Arrangierfenster von Logic */
 html.dark{--gray-950:#1c1d1f;--gray-900:#292b2e;--gray-800:#383b3f}
@@ -146,3 +147,10 @@ html.dark .ac-clean{--ac-dim:#c3c7cc;--ac-faint:#aeb3b9;color:#ececec;width:100%
 /* Name und Logo oben links, auch auf der Anmeldeseite */
 .ac-brand{display:inline-flex;align-items:center;gap:10px;height:100%;color:#fff;font-size:18px;font-weight:600;white-space:nowrap}
 .ac-brand img{width:32px;height:32px;flex:none}
+
+/* Eigenständiges Programm: Die Fensterknöpfe sitzen in der Leiste, an ihr lässt sich das Fenster ziehen */
+.ac-native .fi-topbar{-webkit-app-region:drag;padding-left:84px}
+.ac-native .fi-topbar :is(a,button,input,select,.fi-dropdown-panel),
+.ac-native .fi-no-notification{-webkit-app-region:no-drag}
+.ac-native:has(.fi-modal-open) .fi-topbar{-webkit-app-region:no-drag}
+.ac-native .fi-simple-layout::before{content:"";position:fixed;inset:0 0 auto;height:44px;-webkit-app-region:drag}

@@ -3,10 +3,13 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\ChooseUser;
+use App\Filament\Pages\Auth\SetUp;
 use App\Filament\Pages\PairDevice;
 use App\Filament\Resources\Devices\DeviceResource;
 use App\Filament\Widgets\ArchiveStatus;
+use App\Http\Middleware\SignInLocalUser;
 use App\Models\Project;
+use App\Support\LocalSetup;
 use Filament\Actions\Action;
 use Filament\Auth\Pages\Login;
 use Filament\Http\Middleware\Authenticate;
@@ -25,6 +28,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -40,6 +44,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogoHeight('2rem')
             ->favicon(asset('logo.svg'))
             ->login(config('archive.simple_login') ? ChooseUser::class : Login::class)
+            ->routes(fn () => Route::get('/einrichten', SetUp::class)->name('setup'))
             ->colors([
                 'primary' => Color::hex(Project::STATE_COLORS['fertig']),
             ])
@@ -47,15 +52,27 @@ class AdminPanelProvider extends PanelProvider
             // Seite herausstechen.
             ->darkMode(isForced: true)
             ->userMenuItems([
+                Action::make('setup')
+                    ->label('Name und Ordner')
+                    ->icon('heroicon-o-folder-open')
+                    ->visible(fn (): bool => LocalSetup::active())
+                    ->url(fn (): string => route('filament.admin.setup')),
                 Action::make('devices')
                     ->label('Rechner')
                     ->icon('heroicon-o-computer-desktop')
+                    ->hidden(fn (): bool => LocalSetup::active())
                     ->url(fn (): string => DeviceResource::getUrl()),
                 Action::make('pair')
                     ->label('Rechner verbinden')
                     ->icon('heroicon-o-link')
+                    ->hidden(fn (): bool => LocalSetup::active())
                     ->url(fn (): string => PairDevice::getUrl()),
             ])
+            // Im eigenständigen Programm gibt es keine Titelleiste, siehe archive.css.
+            ->renderHook(
+                PanelsRenderHook::HEAD_START,
+                fn (): string => LocalSetup::active() ? '<script>document.documentElement.classList.add("ac-native")</script>' : '',
+            )
             ->renderHook(
                 PanelsRenderHook::TOPBAR_LOGO_AFTER,
                 fn (): string => Blade::render("@livewire('".ArchiveStatus::class."')"),
@@ -70,6 +87,7 @@ class AdminPanelProvider extends PanelProvider
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
+                SignInLocalUser::class,
                 AuthenticateSession::class,
                 ShareErrorsFromSession::class,
                 PreventRequestForgery::class,

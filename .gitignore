@@ -31,3 +31,6 @@ Thumbs.db
 
 # Build-Ergebnis von mac/build.sh
 /mac/*.app
+
+# NativePHP: geladenes PHP und gebaute Programme
+/nativephp

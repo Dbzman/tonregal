@@ -4,10 +4,13 @@ namespace App\Filament\Resources\Projects\Pages;
 
 use App\Filament\Resources\Projects\ProjectResource;
 use App\Models\Project;
+use App\Support\LiveStatus;
+use App\Support\LocalSetup;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
+use Livewire\Attributes\On;
 
 class ListProjects extends ListRecords
 {
@@ -31,7 +34,7 @@ class ListProjects extends ListRecords
 
     public function getDefaultActiveTab(): string
     {
-        return 'aktuell';
+        return Project::where('status', 'aktuell')->exists() ? 'aktuell' : 'offen';
     }
 
     /**
@@ -42,7 +45,8 @@ class ListProjects extends ListRecords
      */
     public function getTabs(): array
     {
-        $opened = Project::whereNotNull('working_user_id')->count();
+        $occupied = LocalSetup::active() ? app(LiveStatus::class)->occupiedIds() : null;
+        $opened = $occupied === null ? Project::whereNotNull('working_user_id')->count() : count($occupied);
         $missing = Project::whereNotNull('missing_since')->count();
 
         $state = fn (string $key, string $label): Tab => Tab::make($label)
@@ -57,11 +61,14 @@ class ListProjects extends ListRecords
 
         $tabs = ['aktuell' => $state('aktuell', 'Aktuell')];
 
-        if ($opened > 0) {
+        // Wer gerade darauf schaut, behält den Reiter auch, wenn der letzte schließt.
+        if ($opened > 0 || $this->activeTab === 'arbeit') {
             $tabs['arbeit'] = Tab::make('Gerade geöffnet')
-                ->badge($opened)
+                ->badge($opened ?: null)
                 ->badgeColor('success')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNotNull('working_user_id'));
+                ->modifyQueryUsing(fn (Builder $query): Builder => $occupied === null
+                    ? $query->whereNotNull('working_user_id')
+                    : $query->whereKey($occupied));
         }
 
         $tabs['offen'] = $state('offen', 'Offen');
@@ -104,5 +111,16 @@ class ListProjects extends ListRecords
         $this->stateCounts = null;
         $this->forceRender();
         $this->dispatch('projects-changed');
+    }
+
+    /**
+     * Zeigt im Takt der Leiste oben, was von einem anderen Rechner kam.
+     * Filaments eigenes poll() lässt leere Listen aus.
+     */
+    #[On('projects-check')]
+    public function showNews(): void
+    {
+        $this->stateCounts = null;
+        $this->forceRender();
     }
 }

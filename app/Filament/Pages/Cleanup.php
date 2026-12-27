@@ -2,8 +2,10 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Actions\OpenInLogicAction;
 use App\Models\Project;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -58,6 +60,12 @@ class Cleanup extends Page
     public array $history = [];
 
     public ?string $note = null;
+
+    public function openAction(): Action
+    {
+        return OpenInLogicAction::make('open')
+            ->record(fn (): ?Project => $this->current());
+    }
 
     public function mount(): void
     {

@@ -60,7 +60,7 @@
             @if ($project)
                 <section class="ac-panel ac-single" data-stage="{{ $project->id }}" wire:key="projekt-{{ $project->id }}">
                     @if ($project->shot)
-                        <img class="ac-big" src="{{ asset('storage/'.$project->shot) }}" alt="Arrangierfenster von {{ $project->name }}">
+                        <img class="ac-big" src="{{ App\Models\Project::previewUrl($project->shot) }}" alt="Arrangierfenster von {{ $project->name }}">
                     @else
                         <div class="ac-big ac-none">kein Fensterbild</div>
                     @endif
@@ -106,12 +106,12 @@
                             </button>
                         @endforeach
                         <button type="button" class="ac-key-btn ac-push" x-on:click="run('skip', {{ $project->id }})"><kbd>→</kbd> Überspringen</button>
-                        <a class="ac-key-btn" href="{{ $project->openUrl() }}">In Logic öffnen</a>
+                        {{ $this->openAction }}
                     </div>
                 </section>
 
                 @if ($upcoming?->shot)
-                    <link rel="prefetch" as="image" href="{{ asset('storage/'.$upcoming->shot) }}">
+                    <link rel="prefetch" as="image" href="{{ App\Models\Project::previewUrl($upcoming->shot) }}">
                 @endif
             @else
                 <section class="ac-panel ac-done">
@@ -135,7 +135,7 @@
                     @foreach ($group as $member)
                         <article class="ac-panel" wire:key="mitglied-{{ $member->id }}">
                             @if ($member->shot)
-                                <img class="ac-big" src="{{ asset('storage/'.$member->shot) }}" alt="Arrangierfenster von {{ $member->name }}">
+                                <img class="ac-big" src="{{ App\Models\Project::previewUrl($member->shot) }}" alt="Arrangierfenster von {{ $member->name }}">
                             @else
                                 <div class="ac-big ac-none">kein Fensterbild</div>
                             @endif

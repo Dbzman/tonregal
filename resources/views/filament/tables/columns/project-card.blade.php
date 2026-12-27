@@ -7,7 +7,7 @@
     <button type="button" class="ac-open" wire:click="{{ $details }}" title="{{ $p->rel_path }}">
         @if ($p->shot_small ?? $p->shot)
             <span class="ac-shot">
-                <img src="{{ asset('storage/'.($p->shot_small ?? $p->shot)) }}" loading="lazy" decoding="async" alt="">
+                <img src="{{ App\Models\Project::previewUrl($p->shot_small ?? $p->shot) }}" loading="lazy" decoding="async" alt="">
             </span>
         @else
             <span class="ac-shot ac-none">kein Fensterbild</span>
@@ -28,7 +28,17 @@
     </p>
 
     <div class="ac-flags">
-        @if ($p->working_user_id)
+        @if (App\Support\LocalSetup::active())
+            @foreach (app(App\Support\LiveStatus::class)->occupants($p) as $who)
+                <span class="ac-flag {{ $who['stale'] ? '' : ($who['here'] ? 'ac-is-work' : 'ac-is-busy') }}">
+                    @if ($who['kind'] === 'reserved')
+                        {{ $who['here'] ? 'von dir reserviert' : 'reserviert von '.$who['name'] }}
+                    @else
+                        {{ $who['here'] ? 'hier offen' : ($who['stale'] ? 'zuletzt offen bei ' : 'offen bei ').$who['name'] }}
+                    @endif
+                </span>
+            @endforeach
+        @elseif ($p->working_user_id)
             <span class="ac-flag ac-is-work">
                 {{ $p->working_source === 'agent' ? 'offen bei' : 'reserviert von' }} {{ $p->workingUser?->name }}
             </span>

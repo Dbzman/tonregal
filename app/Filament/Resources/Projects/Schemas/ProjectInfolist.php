@@ -2,9 +2,10 @@
 
 namespace App\Filament\Resources\Projects\Schemas;
 
+use App\Filament\Actions\OpenInLogicAction;
 use App\Filament\Resources\Projects\Pages\ListProjects;
 use App\Models\Project;
-use Filament\Actions\Action;
+use App\Support\LocalSetup;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Infolists\Components\TextEntry;
@@ -36,8 +37,8 @@ class ProjectInfolist
 
             TextEntry::make('working')
                 ->label('Gerade geöffnet')
-                ->visible(fn (Project $record): bool => $record->isBeingWorkedOn())
-                ->state(fn (Project $record): string => $record->workingUser?->name
+                ->visible(fn (Project $record): bool => LocalSetup::active() ? $record->occupancy() !== [] : $record->isBeingWorkedOn())
+                ->state(fn (Project $record): string => LocalSetup::active() ? implode(' ', $record->occupancy()) : $record->workingUser?->name
                     .($record->working_source === 'agent' ? ' — in Logic offen' : ' — hat sich eingetragen')
                     .', seit '.$record->working_since?->diffForHumans())
                 ->badge()
@@ -45,13 +46,7 @@ class ProjectInfolist
                 ->columnSpanFull(),
 
             Actions::make([
-                Action::make('open')
-                    ->label('In Logic öffnen')
-                    ->icon('heroicon-m-play')
-                    ->color('gray')
-                    ->extraAttributes(['class' => 'ac-play'])
-                    ->visible(fn (Project $record): bool => ! $record->isMissing())
-                    ->url(fn (Project $record): string => $record->openUrl()),
+                OpenInLogicAction::make('open'),
             ])->columnSpanFull(),
 
             ToggleButtons::make('status')

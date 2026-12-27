@@ -2,9 +2,12 @@
 
 namespace App\Filament\Resources\Projects\Tables;
 
+use App\Filament\Actions\OpenInLogicAction;
 use App\Filament\Pages\Cleanup;
 use App\Filament\Resources\Projects\Schemas\ProjectInfolist;
 use App\Models\Project;
+use App\Support\LiveStatus;
+use App\Support\LocalSetup;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Textarea;
@@ -97,15 +100,9 @@ class ProjectsTable
                     ->attribute('bounce'),
             ])
             ->recordActions([
-                Action::make('open_in_logic')
-                    ->label('In Logic öffnen')
-                    ->icon('heroicon-m-play')
+                OpenInLogicAction::make('open_in_logic')
                     ->button()
-                    ->color('gray')
-                    ->size('sm')
-                    ->extraAttributes(['class' => 'ac-play'])
-                    ->visible(fn (Project $record): bool => ! $record->isMissing())
-                    ->url(fn (Project $record): string => $record->openUrl()),
+                    ->size('sm'),
 
                 ActionGroup::make([
                     Action::make('details')
@@ -126,6 +123,11 @@ class ProjectsTable
                         ->label('Für mich reservieren')
                         ->icon('heroicon-o-play-circle')
                         ->visible(fn (Project $record): bool => ! $record->isBeingWorkedOn())
+                        ->requiresConfirmation()
+                        ->modalHidden(fn (Project $record): bool => ! LocalSetup::active() || app(LiveStatus::class)->others($record) === [])
+                        ->modalHeading('Das hat gerade jemand anderes')
+                        ->modalDescription(fn (Project $record): string => implode(' ', $record->occupancy(others: true)).' Trotzdem reservieren?')
+                        ->modalSubmitActionLabel('Reservieren')
                         ->action(fn (Project $record) => $record->update([
                             'working_user_id' => auth()->id(),
                             'working_since' => now(),
@@ -210,6 +212,6 @@ class ProjectsTable
                     }),
             ])
             ->emptyStateHeading('Keine Projekte')
-            ->emptyStateDescription('Lauf einmal archive:scan, dann steht hier das Archiv.');
+            ->emptyStateDescription('Hier ist gerade nichts. Unter „Alle“ stehen sämtliche Projekte.');
     }
 }

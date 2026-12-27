@@ -5,7 +5,9 @@ namespace App\Support;
 use App\Models\Activity;
 use App\Models\Project;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Die Datei im Projektpaket. Sie ist die Wahrheit über ID, Status, Notiz und
@@ -15,16 +17,14 @@ use Illuminate\Support\Carbon;
  * „.archive-id", weil für genau diese Datei geprüft ist, dass Logic sie beim
  * Sichern und Aufräumen stehen lässt.
  *
- * Datei und Datenbank tragen denselben Zeitstempel. Der neuere Stand gewinnt,
- * bei Gleichstand die Datei. Eine Änderung, die nicht geschrieben werden
- * konnte, holt deshalb der nächste Scan nach.
+ * Datei und Datenbank werden bei jeder Änderung und jedem Scan zusammengeführt,
+ * siehe ProjectState. Eine Änderung, die nicht geschrieben werden konnte, holt
+ * deshalb der nächste Scan nach, und was von einem anderen Rechner kommt, geht
+ * nicht verloren.
  */
 class ProjectFile
 {
     public const PATH = 'Resources/.archive-id';
-
-    /** Was in den Verlauf der Datei gehört. Sperren sind nur für den Moment. */
-    private const KINDS = ['status', 'note', 'comment'];
 
     /**
      * @return array{id: string, updated_at?: string, status?: ?string, note?: ?string, history?: array<int, array<string, mixed>>}|null
@@ -32,7 +32,130 @@ class ProjectFile
     public function read(string $dir): ?array
     {
         $file = $dir.'/'.self::PATH;
-        $content = is_file($file) ? trim((string) @file_get_contents($file)) : '';
+
+        return is_file($file) ? $this->parse((string) @file_get_contents($file)) : null;
+    }
+
+    public function readId(string $dir): ?string
+    {
+        return $this->read($dir)['id'] ?? null;
+    }
+
+    /**
+     * Merkt sich, dass sich etwas geändert hat, und schreibt es ins Projekt.
+     */
+    public function changed(Project $project): void
+    {
+        $this->stamp($project, $this->nextStamp($project));
+
+        $dir = $this->directory($project);
+
+        // Liegt dort inzwischen ein anderes Paket, klärt das erst der Scan.
+        if ($dir !== null && $project->uid !== null) {
+            $this->sync($dir, $project);
+        }
+    }
+
+    /**
+     * Führt Eintrag, Paket und Konfliktdateien zusammen. Setzt voraus, dass
+     * die ID im Paket zu diesem Projekt gehört.
+     */
+    public function sync(string $dir, Project $project): void
+    {
+        $data = $this->read($dir);
+
+        if ($data === null || $data['id'] !== $project->uid) {
+            return;
+        }
+
+        $this->stampEarlierDecisions($project);
+
+        $inFile = ProjectState::fromArray($data);
+        $known = $this->state($project);
+        $merged = $inFile->merge($known);
+        $conflicts = $this->conflicts($dir);
+
+        foreach ($conflicts as $conflict) {
+            if ($this->belongsTo($conflict, $project)) {
+                $merged = $merged->merge($conflict);
+            }
+        }
+
+        if (! $merged->equals($known)) {
+            $this->import($project, $merged);
+        }
+
+        // Erst wenn alles in der Projektdatei steht, darf die Kopie weg.
+        if (config('archive.write_ids') && ($merged->equals($inFile) || $this->put($dir, $merged->encode()))) {
+            foreach (array_keys($conflicts) as $path) {
+                @unlink($path);
+            }
+        }
+    }
+
+    /**
+     * Was Syncthing beiseitegelegt hat, weil zwei Rechner dieselbe Datei
+     * geändert haben. Unlesbares bleibt liegen.
+     *
+     * @return array<string, ProjectState>
+     */
+    public function conflicts(string $dir): array
+    {
+        $found = [];
+
+        foreach (@scandir($dir.'/Resources') ?: [] as $name) {
+            if (preg_match('/^(\.archive-id)?\.sync-conflict-\d{8}-\d{6}-[A-Z0-9]{7}(\.archive-id)?$/', $name) !== 1 || ! str_contains($name, '.archive-id')) {
+                continue;
+            }
+
+            $data = $this->parse((string) @file_get_contents($dir.'/Resources/'.$name));
+
+            if ($data !== null) {
+                $found[$dir.'/Resources/'.$name] = ProjectState::fromArray($data);
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Schreibt den Eintrag ins Paket, ohne auf das zu achten, was dort steht.
+     */
+    public function write(string $dir, Project $project): bool
+    {
+        return config('archive.write_ids') && $project->uid !== null
+            && $this->put($dir, $this->state($project)->encode());
+    }
+
+    /**
+     * Schreibt über eine Zwischendatei, damit nie eine halbe Datei dasteht.
+     * Namen mit „.syncthing." lässt Syncthing beim Abgleich aus.
+     */
+    private function put(string $dir, string $content): bool
+    {
+        $target = $dir.'/'.self::PATH;
+
+        if (is_file($target) && @file_get_contents($target) === $content) {
+            return true;
+        }
+
+        $temporary = $dir.'/Resources/.syncthing.archive-id.tmp';
+
+        if (@file_put_contents($temporary, $content) !== strlen($content) || ! @rename($temporary, $target)) {
+            @unlink($temporary);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * @return array{id: string, updated_at?: string, status?: ?string, note?: ?string, history?: array<int, array<string, mixed>>}|null
+     */
+    private function parse(string $content): ?array
+    {
+        $content = trim($content);
 
         if ($content === '') {
             return null;
@@ -47,160 +170,74 @@ class ProjectFile
         return is_array($data) && is_string($data['id'] ?? null) && $data['id'] !== '' ? $data : null;
     }
 
-    public function readId(string $dir): ?string
-    {
-        return $this->read($dir)['id'] ?? null;
-    }
-
     /**
-     * Merkt sich, dass sich etwas geändert hat, und schreibt es ins Projekt.
+     * Haben zwei Rechner ein neues Projekt zugleich entdeckt, trägt die Kopie
+     * eine andere ID. Gehört die zu einem anderen Projekt, wurde das Paket
+     * samt Konfliktdatei kopiert.
      */
-    public function changed(Project $project): void
+    private function belongsTo(ProjectState $conflict, Project $project): bool
     {
-        $this->stamp($project, now()->utc()->format('Y-m-d\TH:i:s.v\Z'));
-
-        $dir = $this->directory($project);
-
-        // Liegt dort inzwischen ein anderes Paket, klärt das erst der Scan.
-        if ($dir !== null && $project->uid !== null && $this->readId($dir) === $project->uid) {
-            $this->write($dir, $project);
-        }
+        return $conflict->id === $project->uid
+            || Project::where('uid', $conflict->id)->doesntExist();
     }
 
-    /**
-     * Gleicht ein Projekt mit seinem Paket ab. Setzt voraus, dass die ID im
-     * Paket zu diesem Projekt gehört.
-     */
-    public function sync(string $dir, Project $project): void
-    {
-        $data = $this->read($dir);
-
-        if ($data === null || $data['id'] !== $project->uid) {
-            return;
-        }
-
-        $inFile = $data['updated_at'] ?? null;
-
-        if ($inFile !== null && $inFile >= (string) $project->annotated_at) {
-            $this->import($project, $data, $inFile);
-
-            return;
-        }
-
-        if ($project->annotated_at === null) {
-            // Entschieden, bevor es Angaben in der Datei gab.
-            $last = $project->activities()->whereIn('kind', self::KINDS)->first()?->created_at;
-
-            if ($last === null && $project->status === null && $project->note === null) {
-                return;
-            }
-
-            $this->stamp($project, ($last ?? now())->utc()->format('Y-m-d\TH:i:s.v\Z'));
-        }
-
-        $this->write($dir, $project);
-    }
-
-    /**
-     * Schreibt über eine Zwischendatei, damit nie eine halbe Datei dasteht.
-     * Namen mit „.syncthing." lässt Syncthing beim Abgleich aus.
-     */
-    public function write(string $dir, Project $project): bool
-    {
-        if (! config('archive.write_ids') || $project->uid === null) {
-            return false;
-        }
-
-        $target = $dir.'/'.self::PATH;
-        $content = $this->content($project);
-
-        if (is_file($target) && @file_get_contents($target) === $content) {
-            return true;
-        }
-
-        $temporary = $dir.'/Resources/.syncthing.archive-id.tmp';
-
-        if (@file_put_contents($temporary, $content) !== strlen($content)) {
-            @unlink($temporary);
-
-            return false;
-        }
-
-        if (! @rename($temporary, $target)) {
-            @unlink($temporary);
-
-            return false;
-        }
-
-        return true;
-    }
-
-    private function content(Project $project): string
+    private function state(Project $project): ProjectState
     {
         if ($project->annotated_at === null) {
-            return $project->uid;
+            return new ProjectState($project->uid);
         }
 
-        return json_encode([
-            'id' => $project->uid,
-            'updated_at' => $project->annotated_at,
-            'status' => $project->status,
-            'note' => $project->note,
-            'history' => $project->activities()->with('user')->whereIn('kind', self::KINDS)->get()
-                ->reverse()->values()->map($this->entry(...))->all(),
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n";
+        return new ProjectState(
+            $project->uid,
+            $project->annotated_at,
+            $project->status,
+            $project->note,
+            $this->activities($project)->map($this->entry(...))->all(),
+        );
     }
 
     /**
-     * @return array<string, mixed>
+     * @return Collection<int, Activity>
+     */
+    private function activities(Project $project): Collection
+    {
+        return $project->activities()->reorder()->with('user')
+            ->whereIn('kind', ProjectState::KINDS)
+            ->orderBy('created_at')->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @return array<string, string>
      */
     private function entry(Activity $activity): array
     {
-        return array_filter([
+        return ProjectState::entry([
             'at' => $activity->created_at->utc()->format('Y-m-d\TH:i:s\Z'),
             'by' => $activity->user->name ?? $activity->meta['by'] ?? null,
             'kind' => $activity->kind,
             'from' => $activity->meta['from'] ?? null,
             'to' => $activity->meta['to'] ?? null,
             'text' => $activity->body,
-        ], fn (mixed $value): bool => $value !== null);
+        ]);
     }
 
     /**
      * Ohne Ereignisse, sonst stünde jeder Scan als Entscheidung im Verlauf.
-     *
-     * @param  array<string, mixed>  $data
      */
-    private function import(Project $project, array $data, string $stamp): void
+    private function import(Project $project, ProjectState $state): void
     {
-        $status = $data['status'] ?? null;
-
         $project->updateQuietly([
-            'status' => is_string($status) && array_key_exists($status, Project::STATES) ? $status : null,
-            'note' => is_string($data['note'] ?? null) ? $data['note'] : null,
-            'annotated_at' => $stamp,
+            'status' => $state->status,
+            'note' => $state->note,
+            'annotated_at' => $state->updatedAt,
         ]);
 
-        $this->importHistory($project, is_array($data['history'] ?? null) ? $data['history'] : []);
-    }
+        $known = $this->activities($project)
+            ->countBy(fn (Activity $activity): string => ProjectState::key($this->entry($activity)))->all();
 
-    /**
-     * Ergänzt nur, was fehlt. Gleiche Einträge zählen, damit zwei in derselben
-     * Sekunde nicht zu einem werden.
-     *
-     * @param  array<int, mixed>  $history
-     */
-    private function importHistory(Project $project, array $history): void
-    {
-        $known = $project->activities()->with('user')->whereIn('kind', self::KINDS)->get()
-            ->countBy(fn (Activity $activity): string => $this->key($this->entry($activity)))->all();
-
-        foreach ($history as $entry) {
-            if (! is_array($entry) || ! in_array($entry['kind'] ?? null, self::KINDS, true) || ! is_string($entry['at'] ?? null)) {
-                continue;
-            }
-
-            $key = $this->key($entry);
+        foreach ($state->history as $entry) {
+            $key = ProjectState::key($entry);
 
             if (($known[$key] ?? 0) > 0) {
                 $known[$key]--;
@@ -210,11 +247,7 @@ class ProjectFile
 
             $by = $entry['by'] ?? null;
             $user = $by === null ? null : User::where('name', $by)->first();
-            $at = rescue(fn (): Carbon => Carbon::parse($entry['at']), null, false);
-
-            if ($at === null) {
-                continue;
-            }
+            $at = Carbon::parse($entry['at']);
 
             $activity = new Activity([
                 'project_id' => $project->id,
@@ -235,13 +268,37 @@ class ProjectFile
     }
 
     /**
-     * @param  array<string, mixed>  $entry
+     * Entschieden, bevor es Angaben in der Datei gab.
      */
-    private function key(array $entry): string
+    private function stampEarlierDecisions(Project $project): void
     {
-        ksort($entry);
+        if ($project->annotated_at !== null) {
+            return;
+        }
 
-        return (string) json_encode($entry);
+        $last = $this->activities($project)->last()?->created_at;
+
+        if ($last !== null || $project->status !== null || $project->note !== null) {
+            $this->stamp($project, $this->format($last ?? now()));
+        }
+    }
+
+    /**
+     * Geht die Uhr des anderen Rechners vor, liegt dessen Stand für uns in der
+     * Zukunft. Was wir danach entscheiden, muss trotzdem jünger sein.
+     */
+    private function nextStamp(Project $project): string
+    {
+        $now = $this->format(now());
+
+        return $project->annotated_at !== null && $project->annotated_at >= $now
+            ? $this->format(Carbon::parse($project->annotated_at)->addMillisecond())
+            : $now;
+    }
+
+    private function format(CarbonInterface $time): string
+    {
+        return $time->copy()->utc()->format('Y-m-d\TH:i:s.v\Z');
     }
 
     private function stamp(Project $project, string $stamp): void

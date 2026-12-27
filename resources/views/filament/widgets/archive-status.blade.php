@@ -26,6 +26,7 @@
             this.timer = setInterval(() => {
                 if (! document.hidden) {
                     $wire.$refresh();
+                    Livewire.dispatch('projects-check');
                 }
             }, 30000);
         },
@@ -43,8 +44,10 @@
     @foreach ($facts as [$value, $label])
         <div><strong>{{ $value }}</strong><small>{{ $label }}</small></div>
     @endforeach
+    @unless ($standalone)
     <div title="Die Menüleisten-App öffnet Projekte in Logic und hält Syncthing so lange an.">
         <strong><i class="ac-dot @if ($agents > 0) ac-dot-on @endif"></i></strong>
         <small>{{ $agents > 0 ? 'Mac-App läuft' : 'Mac-App aus' }}</small>
     </div>
+    @endunless
 </div>

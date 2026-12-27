@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Models\Device;
 use App\Models\Project;
+use App\Support\LocalSetup;
 use Filament\Widgets\Widget;
 use Livewire\Attributes\On;
 
@@ -37,6 +38,7 @@ class ArchiveStatus extends Widget
             'open' => (clone $present)->whereNull('status')->count(),
             'bytes' => (clone $present)->sum('size_bytes'),
             'lastScan' => (clone $projects)->max('scanned_at'),
+            'standalone' => LocalSetup::active(),
             'agents' => Device::where('last_seen_at', '>', now()->subMinutes(5))->count(),
         ];
     }

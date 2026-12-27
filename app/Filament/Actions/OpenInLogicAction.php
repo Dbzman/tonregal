@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Filament\Actions;
+
+use App\Models\Project;
+use App\Support\LiveStatus;
+use App\Support\LocalSetup;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
+use Native\Desktop\Facades\Shell;
+
+/**
+ * Öffnet ein Projekt in Logic. Sitzt schon jemand anderes daran, fragt es
+ * vorher nach. Auf dem Server übernimmt das der Link an die Menüleisten-App.
+ */
+class OpenInLogicAction
+{
+    public static function make(string $name): Action
+    {
+        return Action::make($name)
+            ->label('In Logic öffnen')
+            ->icon('heroicon-m-play')
+            ->color('gray')
+            ->extraAttributes(['class' => 'ac-play'])
+            ->visible(fn (Project $record): bool => ! $record->isMissing())
+            ->url(fn (Project $record): ?string => LocalSetup::active() ? null : $record->openUrl())
+            ->requiresConfirmation()
+            ->extraModalWindowAttributes(['class' => 'ac-modal'])
+            ->modalHidden(fn (Project $record): bool => ! LocalSetup::active() || app(LiveStatus::class)->others($record) === [])
+            ->modalHeading(fn (Project $record): string => $record->name.' ist gerade nicht frei')
+            ->modalDescription(fn (Project $record): string => implode(' ', $record->occupancy(others: true))
+                .' Sichert ihr beide, entstehen zwei Fassungen.')
+            ->modalSubmitActionLabel('Trotzdem öffnen')
+            ->action(function (Project $record): void {
+                self::open($record);
+            });
+    }
+
+    private static function open(Project $project): void
+    {
+        $path = rtrim((string) config('archive.root'), '/').'/'.$project->rel_path;
+
+        $error = str_ends_with($path, '.logicx') && is_dir($path)
+            ? Shell::openFile($path)
+            : 'Das Projekt liegt nicht mehr dort.';
+
+        if ($error !== '') {
+            Notification::make()->title('Logic konnte das Projekt nicht öffnen')->body($error)->danger()->send();
+
+            return;
+        }
+
+        app(LiveStatus::class)->opening($project);
+    }
+}
