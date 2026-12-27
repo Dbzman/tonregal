@@ -20,6 +20,17 @@ APP="$ORDNER/Tonregal.app"
 
 rm -rf "$DIST"
 
+# NativePHP legt Electron auf einen älteren Stand fest. Die Browser-Engine
+# darin braucht aber die Sicherheitskorrekturen. Die Versionssprünge bleiben
+# in dem, was NativePHP erlaubt.
+(
+    cd vendor/nativephp/desktop/resources/electron
+    npm update electron axios --package-lock-only --no-audit --no-fund
+    npm audit fix --package-lock-only --no-fund >/dev/null || true
+    echo "Electron $(node -p 'require("./package-lock.json").packages["node_modules/electron"].version')"
+    npm audit --omit=dev || true
+)
+
 # Signiert wird unten selbst: electron-builder lässt ohne Entwickler-ID eine
 # halbe Signatur stehen, und macOS hält die App dann für beschädigt.
 CSC_IDENTITY_AUTO_DISCOVERY=false php artisan native:build mac "$ARCH" --no-interaction
