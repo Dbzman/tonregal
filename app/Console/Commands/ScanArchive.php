@@ -34,6 +34,14 @@ class ScanArchive extends Command
      */
     private array $seen = [];
 
+    /**
+     * Welches Paket eine ID führt. „Sichern unter" und Duplizieren nehmen die
+     * ID-Datei mit, deshalb darf jede ID nur einem Paket gehören.
+     *
+     * @var array<string, string>
+     */
+    private array $idOwners = [];
+
     public function handle(): int
     {
         // Zwei Läufe in einem Prozess (Scheduler, Worker, Tests) dürfen sich
@@ -51,6 +59,8 @@ class ScanArchive extends Command
 
         $packages = $this->findPackages($this->root);
         $this->line(count($packages).' Projekte im Ordner gefunden.');
+
+        $this->idOwners = $this->assignIds($packages);
 
         $bar = $this->output->createProgressBar(count($packages));
         $bar->start();
@@ -194,9 +204,7 @@ class ScanArchive extends Command
 
         $this->audioSets[$project->id] = $audio;
 
-        if (config('archive.write_ids') && $project->uid === null) {
-            $project->update(['uid' => $this->writeId($dir)]);
-        }
+        $this->syncId($project, $dir);
 
         return $project->id;
     }
@@ -209,13 +217,15 @@ class ScanArchive extends Command
      */
     private function resolve(string $dir, string $rel, array $audio, ?string $shape): ?Project
     {
-        $uid = $this->readId($dir);
+        $uid = $this->ownId($dir);
 
         if ($uid !== null && $found = Project::where('uid', $uid)->first()) {
             return $found;
         }
 
-        if ($found = Project::where('rel_path', $rel)->first()) {
+        $found = Project::where('rel_path', $rel)->first();
+
+        if ($found && ! $this->belongsElsewhere($found, $dir)) {
             return $found;
         }
 
@@ -234,7 +244,67 @@ class ScanArchive extends Command
         return Project::where($column, $value)
             ->whereNotIn('id', $this->seen)
             ->get()
-            ->first(fn (Project $candidate): bool => ! is_dir($this->root.'/'.$candidate->rel_path));
+            ->first(fn (Project $candidate): bool => ! is_dir($this->root.'/'.$candidate->rel_path)
+                && ! isset($this->idOwners[$candidate->uid ?? '']));
+    }
+
+    /**
+     * Legt je ID ein Paket fest: das am bisher bekannten Pfad, sonst das erste.
+     *
+     * @param  array<int, string>  $packages
+     * @return array<string, string>
+     */
+    private function assignIds(array $packages): array
+    {
+        $known = Project::whereNotNull('uid')->pluck('rel_path', 'uid');
+        $owners = [];
+
+        foreach ($packages as $dir) {
+            $uid = $this->readId($dir);
+
+            if ($uid === null) {
+                continue;
+            }
+
+            if (! isset($owners[$uid]) || $dir === $this->root.'/'.$known->get($uid)) {
+                $owners[$uid] = $dir;
+            }
+        }
+
+        return $owners;
+    }
+
+    /**
+     * Die ID aus dem Paket, sofern sie ihm gehört und nicht nur mitkopiert ist.
+     */
+    private function ownId(string $dir): ?string
+    {
+        $uid = $this->readId($dir);
+
+        return $uid !== null && $this->idOwners[$uid] === $dir ? $uid : null;
+    }
+
+    private function belongsElsewhere(Project $project, string $dir): bool
+    {
+        return $project->uid !== null
+            && ($this->idOwners[$project->uid] ?? $dir) !== $dir;
+    }
+
+    /**
+     * Bringt ID-Datei und Eintrag zusammen. Eine eigene ID im Paket gilt,
+     * eine fehlende oder mitkopierte wird ersetzt, falls das erlaubt ist.
+     */
+    private function syncId(Project $project, string $dir): void
+    {
+        $uid = $this->ownId($dir);
+
+        if ($uid === null && config('archive.write_ids')) {
+            $uid = $this->writeId($dir, $project->uid ?? (string) Str::uuid());
+        }
+
+        if ($uid !== null && $uid !== $project->uid) {
+            $project->update(['uid' => $uid]);
+        }
     }
 
     private function readId(string $dir): ?string
@@ -244,10 +314,8 @@ class ScanArchive extends Command
         return is_file($file) ? trim((string) file_get_contents($file)) ?: null : null;
     }
 
-    private function writeId(string $dir): ?string
+    private function writeId(string $dir, string $uid): ?string
     {
-        $uid = (string) Str::uuid();
-
         return @file_put_contents($dir.'/Resources/.archive-id', $uid) !== false ? $uid : null;
     }
 

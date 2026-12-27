@@ -354,6 +354,110 @@ class ScanArchiveTest extends TestCase
         $this->assertNotNull(Project::sole()->uid);
     }
 
+    public function test_eine_kopie_mit_derselben_id_wird_ein_eigenes_projekt(): void
+    {
+        $original = $this->scannedProjectWithId('2_Schnipsel/Original.logicx');
+
+        // Die Kopie steht im Alphabet vor dem Original und wird zuerst gelesen.
+        File::copyDirectory($this->root.'/'.$original->rel_path, $this->root.'/2_Schnipsel/Kopie.logicx');
+
+        $this->artisan('archive:scan')->assertSuccessful();
+        $this->assertSame(2, Project::count());
+
+        $kopie = Project::where('name', 'Kopie')->sole();
+        $nachher = $original->fresh();
+
+        $this->assertSame('2_Schnipsel/Original.logicx', $nachher->rel_path);
+        $this->assertSame('bounce', $nachher->status);
+        $this->assertSame($original->uid, $nachher->uid);
+        $this->assertSame($original->uid, $this->idOf('2_Schnipsel/Original.logicx'));
+
+        $this->assertNull($kopie->status);
+        $this->assertNotNull($kopie->uid);
+        $this->assertNotSame($original->uid, $kopie->uid);
+        $this->assertSame($kopie->uid, $this->idOf('2_Schnipsel/Kopie.logicx'));
+
+        $this->artisan('archive:scan')->assertSuccessful();
+
+        $this->assertSame(2, Project::count(), 'Ein weiterer Scan darf nichts verschieben.');
+        $this->assertSame($kopie->uid, $kopie->fresh()->uid);
+        $this->assertSame('bounce', $original->fresh()->status);
+    }
+
+    public function test_ohne_schreibrecht_bleibt_die_id_der_kopie_unangetastet(): void
+    {
+        $original = $this->scannedProjectWithId('Original.logicx');
+        File::copyDirectory($this->root.'/'.$original->rel_path, $this->root.'/Kopie.logicx');
+        config()->set('archive.write_ids', false);
+
+        $this->artisan('archive:scan')->assertSuccessful();
+        $this->artisan('archive:scan')->assertSuccessful();
+
+        $this->assertSame(2, Project::count());
+        $this->assertSame('Original', $original->fresh()->name);
+        $this->assertNull(Project::where('name', 'Kopie')->sole()->uid);
+        $this->assertSame($original->uid, $this->idOf('Kopie.logicx'));
+    }
+
+    public function test_ein_verschobenes_und_kopiertes_projekt_behaelt_genau_einen_eintrag(): void
+    {
+        $original = $this->scannedProjectWithId('0_Eingang/Lied.logicx');
+
+        File::copyDirectory($this->root.'/'.$original->rel_path, $this->root.'/2014/Lied Kopie.logicx');
+        File::moveDirectory($this->root.'/'.$original->rel_path, $this->root.'/2014/Lied.logicx');
+
+        $this->artisan('archive:scan')->assertSuccessful();
+
+        $this->assertSame(2, Project::count());
+        $this->assertSame(0, Project::whereNotNull('missing_since')->count());
+        $this->assertSame(1, Project::where('status', 'bounce')->count());
+        $this->assertSame(2, Project::distinct()->count('uid'));
+    }
+
+    public function test_ein_neues_projekt_am_alten_pfad_uebernimmt_nichts(): void
+    {
+        $original = $this->scannedProjectWithId('0_Eingang/Lied.logicx');
+
+        File::ensureDirectoryExists($this->root.'/2014');
+        File::moveDirectory($this->root.'/'.$original->rel_path, $this->root.'/2014/Lied.logicx');
+        $this->makeProject('0_Eingang/Lied.logicx', ['NumberOfTracks' => 2]);
+
+        $this->artisan('archive:scan')->assertSuccessful();
+
+        $this->assertSame(2, Project::count());
+        $this->assertSame('2014/Lied.logicx', $original->fresh()->rel_path);
+        $this->assertSame('bounce', $original->fresh()->status);
+        $this->assertNull(Project::where('rel_path', '0_Eingang/Lied.logicx')->sole()->status);
+    }
+
+    public function test_eine_vorhandene_id_wird_bei_leerer_datenbank_uebernommen(): void
+    {
+        $uid = $this->scannedProjectWithId('Lied.logicx')->uid;
+        Project::query()->delete();
+
+        $this->artisan('archive:scan')->assertSuccessful();
+
+        $this->assertSame($uid, Project::sole()->uid);
+        $this->assertSame($uid, $this->idOf('Lied.logicx'));
+    }
+
+    private function scannedProjectWithId(string $relPath): Project
+    {
+        config()->set('archive.write_ids', true);
+        $this->makeProject($relPath, [
+            'NumberOfTracks' => 12,
+            'AudioFiles' => $this->audioFiles('lied', 6),
+        ]);
+        $this->artisan('archive:scan')->assertSuccessful();
+
+        return tap(Project::sole())->update(['status' => 'bounce']);
+    }
+
+    private function idOf(string $relPath): string
+    {
+        return File::get($this->root.'/'.$relPath.'/Resources/.archive-id');
+    }
+
     /**
      * @return array<int, string>
      */
