@@ -105,6 +105,10 @@ return [
         'AGENTS.md',
         'CLAUDE.md',
         'README.md',
+        '.github',
+        // Reste vom Entwickeln gehören nicht in das Programm.
+        'storage/app/*',
+        'storage/logs/*',
     ],
 
     /**

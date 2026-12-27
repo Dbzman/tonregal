@@ -6,6 +6,7 @@ use App\Support\LocalSetup;
 use App\Support\OpenInLogic;
 use App\Support\StatusMenu;
 use App\Support\SyncPause;
+use App\Support\Updates;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -26,6 +27,11 @@ Schedule::call(function (): void {
     ->name('livestatus')
     ->everyMinute()
     ->when(fn (): bool => LocalSetup::active() && app(LocalSetup::class)->complete());
+
+Schedule::call(fn () => app(Updates::class)->checkIfDue())
+    ->name('updates')
+    ->everyMinute()
+    ->when(fn (): bool => LocalSetup::active());
 
 Schedule::call(fn () => app(StatusMenu::class)->refresh())
     ->name('menueleiste')

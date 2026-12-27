@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# Baut Tonregal als eigenständiges Programm samt DMG zum Weitergeben.
+# Baut Tonregal als eigenständiges Programm: ein DMG zum Weitergeben und ein
+# ZIP, aus dem sich eine vorhandene App aktualisiert.
 #
 #   ./mac/app-bauen.sh          für Macs mit Apple-Chip
 #   ./mac/app-bauen.sh x64      für Macs mit Intel-Chip
@@ -40,6 +41,8 @@ codesign --verify --deep --strict "$APP"
 
 # Die mitgebauten Pakete enthalten noch die unsignierte App.
 rm -f "$DIST"/*.dmg "$DIST"/*.zip "$DIST"/*.blockmap
+
+ditto -c -k --sequesterRsrc --keepParent "$APP" "$DIST/Tonregal-$ARCH.zip"
 
 INHALT="$(mktemp -d)"
 trap 'rm -rf "$INHALT" "$INHALT.dmg"' EXIT

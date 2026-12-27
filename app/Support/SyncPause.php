@@ -5,7 +5,6 @@ namespace App\Support;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Process;
 
 /**
  * Hält den Ordner mit den Logic-Projekten in Syncthing an, solange daraus
@@ -21,7 +20,7 @@ class SyncPause
 
     private const GUARDED = 'syncthing.wache';
 
-    public function __construct(private Syncthing $syncthing, private LocalSetup $setup) {}
+    public function __construct(private Syncthing $syncthing, private LocalSetup $setup, private AppProcess $app) {}
 
     /**
      * Gleicht den Zustand mit dem ab, was offen ist. Läuft jede Minute und
@@ -115,7 +114,7 @@ class SyncPause
             return;
         }
 
-        $app = $this->appProcess();
+        $app = $this->app->id();
 
         // Nach einem Absturz läuft unser Zeitplaner allein weiter. Ohne das
         // Programm gäbe niemand den Ordner verlässlich wieder frei.
@@ -156,25 +155,8 @@ class SyncPause
      */
     private function postGuard(string $program, int $app): void
     {
-        Process::timeout(10)->run(['/bin/sh', '-c', 'nohup /bin/sh "$@" </dev/null >/dev/null 2>&1 &', 'tonregal', resource_path('sync-fortsetzen.sh'), (string) $app, $program, $this->listPath()]);
+        $this->app->detach('sync-fortsetzen.sh', (string) $app, $program, $this->listPath());
         Cache::forever(self::GUARDED, $app);
-    }
-
-    /**
-     * Das Programm, in dem dieses PHP läuft.
-     */
-    private function appProcess(): ?int
-    {
-        preg_match_all('~^\s*(\d+)\s+(\d+)\s+(.+?)\s*$~m', Process::timeout(10)->run(['/bin/ps', '-axo', 'pid=,ppid=,comm='])->output(), $rows, PREG_SET_ORDER);
-        $processes = array_column($rows, null, 1);
-
-        for ($pid = (string) getmypid(); isset($processes[$pid]); $pid = $processes[$pid][2]) {
-            if (preg_match('~\.app/Contents/MacOS/[^/]+$~', $processes[$pid][3]) === 1) {
-                return (int) $pid;
-            }
-        }
-
-        return null;
     }
 
     /**

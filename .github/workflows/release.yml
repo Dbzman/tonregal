@@ -1,0 +1,82 @@
+# Baut Tonregal, sobald ein Tag wie v1.2.3 hochgeladen wird, und legt daraus ein
+# GitHub-Release an. Der Text des Tags steht später im Update-Fenster der App.
+#
+#   git tag -a v1.2.3 -m "Was neu ist"
+#   git push origin v1.2.3
+
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php artisan test --compact
+
+  app:
+    needs: tests
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          coverage: none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: composer install --no-interaction --no-progress
+      - name: Version aus dem Tag übernehmen
+        run: |
+          sed "s/^NATIVEPHP_APP_VERSION=.*/NATIVEPHP_APP_VERSION=${GITHUB_REF_NAME#v}/" .env.example > .env
+          php artisan key:generate
+      - run: ./mac/app-bauen.sh ${{ matrix.arch }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Tonregal-${{ matrix.arch }}
+          path: |
+            nativephp/electron/dist/Tonregal-${{ matrix.arch }}.dmg
+            nativephp/electron/dist/Tonregal-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  # Erst wenn beide Varianten stehen, damit niemand ein halbes Update bekommt.
+  release:
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | grep -v '^Co-Authored-By:' > notizen.md
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Tonregal ${GITHUB_REF_NAME#v}" --notes-file notizen.md

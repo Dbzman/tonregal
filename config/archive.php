@@ -70,6 +70,12 @@ return [
     'category_default' => 'schnipsel',
 
     /*
+    | Wo das eigenständige Programm nach neuen Versionen fragt. Das geht nur,
+    | solange das Repository öffentlich ist.
+    */
+    'updates' => env('TONREGAL_UPDATES', 'https://api.github.com/repos/Dbzman/logic-organizer/releases/latest'),
+
+    /*
     | Breite der abgelegten Fensterbilder in Pixeln.
     */
     'shot_width' => (int) env('ARCHIVE_SHOT_WIDTH', 900),

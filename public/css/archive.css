@@ -154,3 +154,8 @@ html.dark .ac-clean{--ac-dim:#c3c7cc;--ac-faint:#aeb3b9;color:#ececec;width:100%
 .ac-native .fi-no-notification{-webkit-app-region:no-drag}
 .ac-native:has(.fi-modal-open) .fi-topbar{-webkit-app-region:no-drag}
 .ac-native .fi-simple-layout::before{content:"";position:fixed;inset:0 0 auto;height:44px;-webkit-app-region:drag}
+
+/* Was in einer neuen Version steckt */
+.ac-notes{text-align:left;margin-bottom:1rem;max-height:40vh;overflow-y:auto}
+.ac-notes :is(p,ul){margin:.5rem 0}
+.ac-notes ul{list-style:disc;padding-left:1.25rem}

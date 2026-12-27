@@ -6,16 +6,19 @@ use App\Filament\Pages\Auth\ChooseUser;
 use App\Filament\Pages\Auth\SetUp;
 use App\Filament\Pages\PairDevice;
 use App\Filament\Resources\Devices\DeviceResource;
+use App\Filament\Widgets\AppUpdate;
 use App\Filament\Widgets\ArchiveStatus;
 use App\Http\Middleware\SignInLocalUser;
 use App\Models\Project;
 use App\Support\LocalSetup;
+use App\Support\Updates;
 use Filament\Actions\Action;
 use Filament\Auth\Pages\Login;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Notifications\Notification;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -30,6 +33,7 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Livewire\Component;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -57,6 +61,21 @@ class AdminPanelProvider extends PanelProvider
                     ->icon('heroicon-o-folder-open')
                     ->visible(fn (): bool => LocalSetup::active())
                     ->url(fn (): string => route('filament.admin.setup')),
+                Action::make('updates')
+                    ->label('Nach Updates suchen')
+                    ->icon('heroicon-o-arrow-path')
+                    ->visible(fn (): bool => LocalSetup::active())
+                    ->action(function (Component $livewire): void {
+                        $updates = app(Updates::class);
+
+                        if (! $updates->check()) {
+                            Notification::make()->title('Updates sind gerade nicht erreichbar')->warning()->send();
+                        } elseif ($updates->available() === null) {
+                            Notification::make()->title('Tonregal ist aktuell')->body('Du hast Version '.$updates->current().'.')->success()->send();
+                        }
+
+                        $livewire->dispatch('update-checked');
+                    }),
                 Action::make('devices')
                     ->label('Rechner')
                     ->icon('heroicon-o-computer-desktop')
@@ -76,6 +95,10 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::TOPBAR_LOGO_AFTER,
                 fn (): string => Blade::render("@livewire('".ArchiveStatus::class."')"),
+            )
+            ->renderHook(
+                PanelsRenderHook::USER_MENU_BEFORE,
+                fn (): string => LocalSetup::active() ? Blade::render("@livewire('".AppUpdate::class."')") : '',
             )
             ->maxContentWidth(Width::Full)
             ->topNavigation()

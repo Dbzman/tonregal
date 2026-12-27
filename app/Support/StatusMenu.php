@@ -24,7 +24,7 @@ class StatusMenu
 
     private const SYNCTHING_KNOWN = 'syncthing.bekannt';
 
-    public function __construct(private OpenInLogic $logic, private LiveStatus $live, private MainWindow $window, private SyncPause $pause, private LocalSetup $setup) {}
+    public function __construct(private OpenInLogic $logic, private LiveStatus $live, private MainWindow $window, private SyncPause $pause, private LocalSetup $setup, private Updates $updates) {}
 
     /**
      * NativePHP meldet den Start auch, wenn jemand die laufende App erneut
@@ -87,7 +87,7 @@ class StatusMenu
     public function clicked(MenuItemClicked $event): void
     {
         match ($event->item['id'] ?? null) {
-            'oeffnen' => $this->window->open(),
+            'oeffnen', 'update' => $this->window->open(),
             'autostart' => $this->setAutostart((bool) ($event->item['checked'] ?? false)),
             'abgleich' => $this->setPausesSync((bool) ($event->item['checked'] ?? false)),
             default => null,
@@ -113,8 +113,13 @@ class StatusMenu
     {
         $menu = Menu::make(
             Menu::label('Tonregal öffnen')->id('oeffnen'),
-            Menu::separator(),
         );
+
+        if ($update = $this->updates->available()) {
+            $menu->add(Menu::label('Update auf '.$update['version'].' verfügbar …')->id('update'));
+        }
+
+        $menu->add(Menu::separator());
 
         $open = $this->logic->projects();
         $menu->add(Menu::label($open === [] ? 'Kein Projekt in Logic offen' : 'In Logic offen:')->disabled());
