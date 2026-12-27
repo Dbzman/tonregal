@@ -246,14 +246,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItem.button?.image = NSImage(
             systemSymbolName: symbol,
-            accessibilityDescription: "Logic-Archiv"
+            accessibilityDescription: "Tonregal"
         )
         statusItem.button?.title = zustand.offeneProjekte.isEmpty
             ? ""
             : " \(zustand.offeneProjekte.count)"
 
         let menü = NSMenu()
-        menü.addItem(kopf("Logic-Archiv — \(zustand.kurzfassung)"))
+        menü.addItem(kopf("Tonregal — \(zustand.kurzfassung)"))
         menü.addItem(.separator())
 
         // Logic

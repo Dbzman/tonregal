@@ -142,3 +142,7 @@ html.dark .ac-clean{--ac-dim:#c3c7cc;--ac-faint:#aeb3b9;color:#ececec;width:100%
 .ac-where{margin:3px 0 0;font-size:12.5px;color:#aeb3b9;overflow-wrap:anywhere}
 .ac-group>article{display:flex;flex-direction:column}
 .ac-member{flex:1;display:flex;flex-direction:column}.ac-member .ac-decide{margin-top:auto}
+
+/* Name und Logo oben links, auch auf der Anmeldeseite */
+.ac-brand{display:inline-flex;align-items:center;gap:10px;height:100%;color:#fff;font-size:18px;font-weight:600;white-space:nowrap}
+.ac-brand img{width:32px;height:32px;flex:none}

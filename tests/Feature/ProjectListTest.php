@@ -16,6 +16,15 @@ class ProjectListTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_the_login_page_shows_name_and_logo(): void
+    {
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSee('Tonregal')
+            ->assertSee('logo.svg')
+            ->assertDontSee('Logic-Archiv');
+    }
+
     private User $user;
 
     protected function setUp(): void

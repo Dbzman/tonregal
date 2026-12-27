@@ -18,7 +18,7 @@ class ListProjects extends ListRecords
 
     public function getTitle(): string
     {
-        return 'Logic-Archiv';
+        return 'Projekte';
     }
 
     /**

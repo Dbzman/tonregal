@@ -16,7 +16,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-NAME="Logic-Archiv"
+NAME="Tonregal"
 BUNDLE="$NAME.app"
 ID="eu.dbzman.logicarchive"
 

@@ -30,4 +30,4 @@ Homestead.yaml
 Thumbs.db
 
 # Build-Ergebnis von mac/build.sh
-/mac/Logic-Archiv.app
+/mac/*.app
