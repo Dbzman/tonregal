@@ -21,6 +21,13 @@ if CommandLine.arguments.contains("--pausentabelle") {
     exit(0)
 }
 
+// Nur die Erkennung, ohne zu melden oder Syncthing anzufassen.
+if CommandLine.arguments.contains("--offen") {
+    let geteilt = Logic.aufgeteilt(unterhalb: Config.load().archiveRoot)
+    print("Logic \(Logic.läuft ? "läuft" : "aus"), im Archiv: \(geteilt.imArchiv), außerhalb: \(geteilt.woanders)")
+    exit(0)
+}
+
 // Ohne Oberfläche prüfbar: zeigt genau das, was auch in der Menüleiste steht.
 if CommandLine.arguments.contains("--probe") {
     var zustand = Zustand()
