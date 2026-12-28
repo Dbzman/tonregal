@@ -45,10 +45,12 @@ jobs:
         run: |
           : "${SCHLUESSELBUND:?fehlt}" "${PASSWORT:?fehlt}"
           export TONREGAL_SCHLUESSELBUND="$RUNNER_TEMP/signatur.keychain-db"
-          trap 'rm -f "$RUNNER_TEMP"/signatur.*' EXIT
+          trap 'security delete-keychain "$TONREGAL_SCHLUESSELBUND"; rm -f "$RUNNER_TEMP"/signatur.*' EXIT
           umask 077
           printf '%s' "$SCHLUESSELBUND" | base64 --decode > "$TONREGAL_SCHLUESSELBUND"
           printf '%s' "$PASSWORT" > "$RUNNER_TEMP/signatur.passwort"
+          # codesign findet das Zertifikat sonst nur auf neueren macOS-Versionen.
+          security list-keychains -d user | xargs security list-keychains -d user -s "$TONREGAL_SCHLUESSELBUND"
           ./mac/bounce-bauen.sh ${{ matrix.arch }}
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
