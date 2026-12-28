@@ -140,6 +140,31 @@ class StandaloneTest extends TestCase
         $this->assertCount(1, $shell->openFileCalls);
     }
 
+    public function test_it_shows_the_project_in_the_finder(): void
+    {
+        $shell = Shell::fake();
+        $this->finishSetUp();
+        $project = Project::sole();
+        $this->get('/admin/projects');
+
+        $fromCard = TestAction::make('show_in_finder')->table($project);
+        Livewire::test(ListProjects::class)->callAction($fromCard)->assertNotNotified();
+        Livewire::test(ListProjects::class)
+            ->mountAction(TestAction::make('details')->table($project))
+            ->callAction(TestAction::make('showInFinder')->schemaComponent())
+            ->assertNotNotified();
+        $this->assertSame(array_fill(0, 2, $this->root.'/Lied.logicx'), $shell->showInFolderCalls);
+        $this->assertSame([], $shell->openFileCalls);
+
+        File::moveDirectory($this->root.'/Lied.logicx', $this->root.'/Weg.logicx');
+        Livewire::test(ListProjects::class)->callAction($fromCard)->assertNotified('Das Projekt liegt nicht mehr dort');
+        $this->assertCount(2, $shell->showInFolderCalls);
+
+        config(['nativephp-internal.running' => false]);
+        $this->actingAs(User::sole());
+        Livewire::test(ListProjects::class)->assertActionHidden($fromCard);
+    }
+
     public function test_the_shared_folder_must_exist_outside_the_archive(): void
     {
         File::ensureDirectoryExists($this->base.'/Live');

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Projects\Schemas;
 
 use App\Filament\Actions\CreateBounceAction;
 use App\Filament\Actions\OpenInLogicAction;
+use App\Filament\Actions\ShowInFinderAction;
 use App\Filament\Resources\Projects\Pages\ListProjects;
 use App\Models\Activity;
 use App\Models\Project;
@@ -55,6 +56,7 @@ class ProjectInfolist
             Actions::make([
                 OpenInLogicAction::make('open'),
                 CreateBounceAction::make('createBounce'),
+                ShowInFinderAction::make('showInFinder'),
             ])->columnSpanFull(),
 
             ToggleButtons::make('status')

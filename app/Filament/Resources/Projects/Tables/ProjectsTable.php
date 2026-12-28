@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Projects\Tables;
 
 use App\Filament\Actions\OpenInLogicAction;
+use App\Filament\Actions\ShowInFinderAction;
 use App\Filament\Pages\BounceMany;
 use App\Filament\Pages\Cleanup;
 use App\Filament\Resources\Projects\Pages\ListProjects;
@@ -128,6 +129,8 @@ class ProjectsTable
                         ->schema(ProjectInfolist::components())
                         ->modalSubmitAction(false)
                         ->modalCancelActionLabel('Schließen'),
+
+                    ShowInFinderAction::make('show_in_finder'),
 
                     Action::make('work')
                         ->label('Für mich reservieren')
