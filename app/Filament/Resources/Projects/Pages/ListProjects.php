@@ -128,8 +128,7 @@ class ListProjects extends ListRecords
      */
     public function refreshAfterDecision(): void
     {
-        $this->stateCounts = null;
-        $this->forceRender();
+        $this->showNews();
         $this->dispatch('projects-changed');
     }
 

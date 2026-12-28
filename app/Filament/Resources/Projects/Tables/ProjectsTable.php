@@ -195,8 +195,9 @@ class ProjectsTable
                     ->label('Jetzt scannen')
                     ->icon('heroicon-o-arrow-path')
                     ->color('gray')
-                    ->action(function (): void {
+                    ->action(function (ListProjects $livewire): void {
                         Artisan::call('archive:scan');
+                        $livewire->refreshAfterDecision();
 
                         Notification::make()
                             ->title('Scan durch')

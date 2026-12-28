@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -198,6 +199,23 @@ class CommentTest extends TestCase
 
         $this->project->comment('Von heute', $this->friend);
         $this->assertSame(1, $this->unread($newcomer));
+    }
+
+    public function test_a_scan_that_brings_comments_shows_the_tab_at_once(): void
+    {
+        $page = Livewire::test(ListProjects::class)->assertDontSee('Neue Kommentare');
+
+        // Steht für den Scan, der den Kommentar aus der Projektdatei holt.
+        Artisan::shouldReceive('call')->once()->with('archive:scan')
+            ->andReturnUsing(function (): int {
+                $this->project->comment('Frisch abgeglichen', $this->friend);
+
+                return 0;
+            });
+
+        $page->callAction(TestAction::make('scan')->table())
+            ->assertSee('Neue Kommentare')
+            ->assertDispatched('projects-changed');
     }
 
     public function test_new_comments_get_their_own_tab(): void
