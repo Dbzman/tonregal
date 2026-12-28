@@ -15,6 +15,12 @@ return [
     'bounces' => env('ARCHIVE_BOUNCES', 'Bounces'),
 
     /*
+    | Hilfsprogramm, das Logic für einen Bounce bedient. Ohne Angabe das
+    | mitgelieferte aus resources, siehe mac/bounce-bauen.sh.
+    */
+    'bounce_helper' => env('ARCHIVE_BOUNCE_HELPER'),
+
+    /*
     | Legt beim Scan eine ID-Datei im Projektpaket an, damit ein Projekt
     | nach dem Verschieben oder Umbenennen wiedererkannt wird.
     */

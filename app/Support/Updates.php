@@ -24,7 +24,7 @@ class Updates
     /** So lange darf das Laden dauern, bis es als hängengeblieben gilt. */
     private const DOWNLOAD_MINUTES = 60;
 
-    public function __construct(private AppProcess $app, private OpenInLogic $logic) {}
+    public function __construct(private AppProcess $app, private OpenInLogic $logic, private Bounces $bounces) {}
 
     public function current(): string
     {
@@ -82,6 +82,7 @@ class Updates
         return match (true) {
             $path === null => 'Updates gibt es nur im fertigen Programm.',
             str_starts_with($path, '/Volumes/') || str_contains($path, '/AppTranslocation/') || ! is_writable(dirname($path)) => 'Zieh Tonregal zuerst in den Ordner „Programme" und öffne es dort.',
+            $this->bounces->isRunning() => 'Es läuft noch ein Bounce. Warte, bis er fertig ist.',
             $this->logic->projects() !== [] => 'Schließ zuerst dein Projekt und beende Logic. Tonregal startet beim Update kurz neu.',
             default => null,
         };

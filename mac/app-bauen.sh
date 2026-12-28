@@ -21,6 +21,8 @@ APP="$ORDNER/Tonregal.app"
 
 rm -rf "$DIST"
 
+[ -n "${BOUNCE_IST_GEBAUT:-}" ] || ./mac/bounce-bauen.sh "$ARCH"
+
 # NativePHP legt Electron auf einen älteren Stand fest. Die Browser-Engine
 # darin braucht aber die Sicherheitskorrekturen. Die Versionssprünge bleiben
 # in dem, was NativePHP erlaubt.
@@ -38,6 +40,7 @@ CSC_IDENTITY_AUTO_DISCOVERY=false php artisan native:build mac "$ARCH" --no-inte
 
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
+codesign --verify --strict "$APP/Contents/Resources/build/app/resources/Tonregal Bounce.app"
 
 # Die mitgebauten Pakete enthalten noch die unsignierte App.
 rm -f "$DIST"/*.dmg "$DIST"/*.zip "$DIST"/*.blockmap

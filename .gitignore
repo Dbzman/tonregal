@@ -34,3 +34,6 @@ Thumbs.db
 
 # NativePHP: geladenes PHP und gebaute Programme
 /nativephp
+
+# Build-Ergebnis von mac/bounce-bauen.sh
+/resources/*.app

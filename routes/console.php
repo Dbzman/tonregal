@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\ArchiveWatch;
+use App\Support\Bounces;
 use App\Support\LiveStatus;
 use App\Support\LocalSetup;
 use App\Support\OpenInLogic;
@@ -27,6 +28,12 @@ Schedule::call(function (): void {
     ->name('livestatus')
     ->everyMinute()
     ->when(fn (): bool => LocalSetup::active() && app(LocalSetup::class)->complete());
+
+// Holt das Ergebnis auch ab, wenn das Fenster zu ist.
+Schedule::call(fn () => app(Bounces::class)->settle())
+    ->name('bounces')
+    ->everyMinute()
+    ->when(fn (): bool => LocalSetup::active());
 
 Schedule::call(fn () => app(Updates::class)->checkIfDue())
     ->name('updates')

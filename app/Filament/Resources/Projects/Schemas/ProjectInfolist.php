@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Projects\Schemas;
 
+use App\Filament\Actions\CreateBounceAction;
 use App\Filament\Actions\OpenInLogicAction;
 use App\Filament\Resources\Projects\Pages\ListProjects;
 use App\Models\Project;
@@ -47,6 +48,7 @@ class ProjectInfolist
 
             Actions::make([
                 OpenInLogicAction::make('open'),
+                CreateBounceAction::make('createBounce'),
             ])->columnSpanFull(),
 
             ToggleButtons::make('status')

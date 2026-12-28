@@ -159,3 +159,7 @@ html.dark .ac-clean{--ac-dim:#c3c7cc;--ac-faint:#aeb3b9;color:#ececec;width:100%
 .ac-notes{text-align:left;margin-bottom:1rem;max-height:40vh;overflow-y:auto}
 .ac-notes :is(p,ul){margin:.5rem 0}
 .ac-notes ul{list-style:disc;padding-left:1.25rem}
+
+/* Bounce in Arbeit, oben in der Leiste */
+.ac-bounce span{font-size:13px;color:#c3c7cc;white-space:nowrap}
+.ac-bounce .ac-bounce-ask{color:#e3bd45}

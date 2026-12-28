@@ -616,7 +616,7 @@ class ScanArchive extends Command
         $hits = 0;
 
         foreach (Project::all() as $project) {
-            $match = $byName[Str::lower($project->name)] ?? null;
+            $match = $byName[Str::lower($project->bounceNameWithId())] ?? $byName[Str::lower($project->name)] ?? null;
 
             if ($project->bounce !== $match) {
                 $project->update(['bounce' => $match]);

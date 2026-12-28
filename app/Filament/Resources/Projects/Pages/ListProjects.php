@@ -118,6 +118,7 @@ class ListProjects extends ListRecords
      * Filaments eigenes poll() lässt leere Listen aus.
      */
     #[On('projects-check')]
+    #[On('bounce-finished')]
     public function showNews(): void
     {
         $this->stateCounts = null;

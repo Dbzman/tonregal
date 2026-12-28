@@ -127,6 +127,14 @@ class Project extends Model
         return LocalSetup::active() ? route('preview', $path) : asset('storage/'.$path);
     }
 
+    /**
+     * Name der Audiodatei, wenn der des Projekts nicht eindeutig ist.
+     */
+    public function bounceNameWithId(): string
+    {
+        return $this->name.' ['.substr((string) $this->uid, 0, 6).']';
+    }
+
     public function isMissing(): bool
     {
         return $this->missing_since !== null;

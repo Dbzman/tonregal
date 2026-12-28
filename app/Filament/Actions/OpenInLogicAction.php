@@ -3,6 +3,7 @@
 namespace App\Filament\Actions;
 
 use App\Models\Project;
+use App\Support\Bounces;
 use App\Support\LiveStatus;
 use App\Support\LocalSetup;
 use App\Support\OpenInLogic;
@@ -41,6 +42,13 @@ class OpenInLogicAction
     private static function open(Project $project): void
     {
         $path = rtrim((string) config('archive.root'), '/').'/'.$project->rel_path;
+
+        // Logic arbeitet gerade an einer Kopie, und der Bounce bräche ab.
+        if (LocalSetup::active() && app(Bounces::class)->isRunning()) {
+            Notification::make()->title('Logic bounct gerade')->body('Öffne das Projekt, sobald der Bounce fertig ist.')->warning()->send();
+
+            return;
+        }
 
         $exists = str_ends_with($path, '.logicx') && is_dir($path);
 

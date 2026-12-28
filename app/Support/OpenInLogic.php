@@ -48,6 +48,11 @@ class OpenInLogic
         return ($seen['pid'] ?? null) === $logic['pid'] ? $seen['projects'] : [];
     }
 
+    public function isRunning(): bool
+    {
+        return $this->process() !== null;
+    }
+
     /**
      * @return array{pid: int, since: int}|null
      */

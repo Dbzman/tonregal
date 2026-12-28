@@ -18,6 +18,7 @@ Tonregal ist meine Lösung dafür. Ich habe es für mich gebaut, aber vielleicht
 - **Ein Status je Projekt:** aktuell, bouncen, fertig, Material, Archiv oder weg, dazu eine Notiz. Alles ohne Status ist noch offen.
 - **Aufräumen per Taste:** ein Projekt nach dem anderen ansehen und entscheiden, oder verwandte Fassungen vergleichen.
 - **Direkt in Logic öffnen:** ein Klick genügt.
+- **Bounces erzeugen:** Tonregal lässt Logic eine Kopie des Projekts bouncen, schneidet die Stille am Ende ab und meldet fehlende Plug-ins. Beim ersten Mal fragt macOS dafür nach einer Freigabe unter „Bedienungshilfen“. Logic ist dabei ein paar Sekunden im Vordergrund.
 - **Sehen, wer woran sitzt:** Hat jemand anderes das Projekt gerade offen, fragt Tonregal vorher nach.
 - **Verträgt sich mit Syncthing:** Solange ein Projekt offen ist, pausiert der Abgleich dieses Ordners.
 - **Kein Server nötig:** Die App läuft auf deinem Mac und sitzt nach dem Schließen in der Menüleiste.

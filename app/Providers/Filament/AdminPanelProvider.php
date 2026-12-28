@@ -8,6 +8,7 @@ use App\Filament\Pages\PairDevice;
 use App\Filament\Resources\Devices\DeviceResource;
 use App\Filament\Widgets\AppUpdate;
 use App\Filament\Widgets\ArchiveStatus;
+use App\Filament\Widgets\BounceProgress;
 use App\Http\Middleware\SignInLocalUser;
 use App\Models\Project;
 use App\Support\LocalSetup;
@@ -98,7 +99,7 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::USER_MENU_BEFORE,
-                fn (): string => LocalSetup::active() ? Blade::render("@livewire('".AppUpdate::class."')") : '',
+                fn (): string => LocalSetup::active() ? Blade::render("@livewire('".BounceProgress::class."') @livewire('".AppUpdate::class."')") : '',
             )
             ->maxContentWidth(Width::Full)
             ->topNavigation()

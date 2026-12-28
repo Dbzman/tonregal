@@ -36,6 +36,20 @@ jobs:
         arch: [arm64, x64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Als Erstes, damit keines der Pakete von unten an den Schlüssel kommt.
+      # Ohne ihn müsste „Tonregal Bounce" nach jedem Update neu freigegeben werden.
+      - name: Hilfsprogramm bauen und signieren
+        env:
+          SCHLUESSELBUND: ${{ secrets.SIGNATUR_SCHLUESSELBUND }}
+          PASSWORT: ${{ secrets.SIGNATUR_PASSWORT }}
+        run: |
+          : "${SCHLUESSELBUND:?fehlt}" "${PASSWORT:?fehlt}"
+          export TONREGAL_SCHLUESSELBUND="$RUNNER_TEMP/signatur.keychain-db"
+          trap 'rm -f "$RUNNER_TEMP"/signatur.*' EXIT
+          umask 077
+          printf '%s' "$SCHLUESSELBUND" | base64 --decode > "$TONREGAL_SCHLUESSELBUND"
+          printf '%s' "$PASSWORT" > "$RUNNER_TEMP/signatur.passwort"
+          ./mac/bounce-bauen.sh ${{ matrix.arch }}
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.5'
@@ -50,6 +64,8 @@ jobs:
           sed "s/^NATIVEPHP_APP_VERSION=.*/NATIVEPHP_APP_VERSION=${GITHUB_REF_NAME#v}/" .env.example > .env
           php artisan key:generate
       - run: ./mac/app-bauen.sh ${{ matrix.arch }}
+        env:
+          BOUNCE_IST_GEBAUT: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Tonregal-${{ matrix.arch }}
