@@ -28,7 +28,7 @@ final class Logic {
     /// Öffnet das Projekt im Hintergrund und wartet, bis es sich bouncen lässt.
     func open(notice: (String) -> Void) throws {
         guard let application = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.bundle) else {
-            throw Failure("Logic Pro ist auf diesem Mac nicht installiert.")
+            throw Failure("Logic Pro ist auf diesem Mac nicht installiert.", reason: "logic")
         }
 
         let options = NSWorkspace.OpenConfiguration()

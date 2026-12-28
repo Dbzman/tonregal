@@ -3,6 +3,7 @@
 namespace App\Filament\Actions;
 
 use App\Models\Project;
+use App\Support\BounceQueue;
 use App\Support\Bounces;
 use App\Support\LocalSetup;
 use Filament\Actions\Action;
@@ -22,7 +23,7 @@ class CreateBounceAction
             ->icon('heroicon-m-musical-note')
             ->color('gray')
             ->visible(fn (Project $record): bool => LocalSetup::active() && $record->bounce === null && ! $record->isMissing())
-            ->disabled(fn (): bool => app(Bounces::class)->isRunning())
+            ->disabled(fn (): bool => app(Bounces::class)->isRunning() || app(BounceQueue::class)->isActive())
             ->action(function (Project $record, Component $livewire): void {
                 $obstacle = app(Bounces::class)->start($record);
 

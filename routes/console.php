@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\ArchiveWatch;
+use App\Support\BounceQueue;
 use App\Support\Bounces;
 use App\Support\LiveStatus;
 use App\Support\LocalSetup;
@@ -30,7 +31,11 @@ Schedule::call(function (): void {
     ->when(fn (): bool => LocalSetup::active() && app(LocalSetup::class)->complete());
 
 // Holt das Ergebnis auch ab, wenn das Fenster zu ist.
-Schedule::call(fn () => app(Bounces::class)->settle())
+Schedule::call(function (): void {
+    app(Bounces::class)->settle();
+    app(Bounces::class)->recover();
+    app(BounceQueue::class)->wake();
+})
     ->name('bounces')
     ->everyMinute()
     ->when(fn (): bool => LocalSetup::active());

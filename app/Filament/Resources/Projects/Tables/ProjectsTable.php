@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Projects\Tables;
 
 use App\Filament\Actions\OpenInLogicAction;
+use App\Filament\Pages\BounceMany;
 use App\Filament\Pages\Cleanup;
 use App\Filament\Resources\Projects\Schemas\ProjectInfolist;
 use App\Models\Project;
@@ -197,6 +198,12 @@ class ProjectsTable
                     ->icon('heroicon-o-sparkles')
                     ->color('gray')
                     ->url(fn (): string => Cleanup::getUrl()),
+                Action::make('bounceMany')
+                    ->label('Bouncen')
+                    ->icon('heroicon-o-musical-note')
+                    ->color('gray')
+                    ->visible(fn (): bool => LocalSetup::active())
+                    ->url(fn (): string => BounceMany::getUrl()),
                 Action::make('scan')
                     ->label('Jetzt scannen')
                     ->icon('heroicon-o-arrow-path')

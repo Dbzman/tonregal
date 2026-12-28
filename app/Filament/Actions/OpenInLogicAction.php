@@ -3,6 +3,7 @@
 namespace App\Filament\Actions;
 
 use App\Models\Project;
+use App\Support\BounceQueue;
 use App\Support\Bounces;
 use App\Support\LiveStatus;
 use App\Support\LocalSetup;
@@ -46,6 +47,12 @@ class OpenInLogicAction
         // Logic arbeitet gerade an einer Kopie, und der Bounce bräche ab.
         if (LocalSetup::active() && app(Bounces::class)->isRunning()) {
             Notification::make()->title('Logic bounct gerade')->body('Öffne das Projekt, sobald der Bounce fertig ist.')->warning()->send();
+
+            return;
+        }
+
+        if (LocalSetup::active() && app(BounceQueue::class)->isActive()) {
+            Notification::make()->title('Logic ist mit den Bounces beschäftigt')->body('Halte sie unter „Bouncen“ an, danach kannst du das Projekt öffnen.')->warning()->send();
 
             return;
         }

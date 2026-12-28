@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Support\BounceQueue;
 use App\Support\Bounces;
 use Filament\Notifications\Notification;
 use Filament\Widgets\Widget;
@@ -17,6 +18,9 @@ class BounceProgress extends Widget
     protected static bool $isDiscovered = false;
 
     protected static bool $isLazy = false;
+
+    /** So viele aus der Warteschlange waren beim letzten Blick fertig. */
+    public int $done = 0;
 
     #[On('projects-check')]
     #[On('bounce-started')]
@@ -36,7 +40,21 @@ class BounceProgress extends Widget
             $this->dispatch('bounce-finished');
         }
 
-        return ['progress' => $bounces->progress(), 'needsPermission' => $bounces->needsPermission()];
+        $queue = app(BounceQueue::class);
+        $state = $queue->state();
+
+        if (($state['done'] ?? 0) !== $this->done) {
+            $this->done = $state['done'] ?? 0;
+            $this->dispatch('bounce-finished');
+        }
+
+        return [
+            'progress' => $bounces->progress(),
+            'needsPermission' => $bounces->needsPermission(),
+            'queue' => $state !== null && ($state['ids'] !== [] || $state['current'] !== null) ? $state : null,
+            'isActive' => $queue->isActive(),
+            'isBusy' => $bounces->isRunning() || $queue->isActive(),
+        ];
     }
 
     /**

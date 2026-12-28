@@ -4,7 +4,13 @@ import ApplicationServices
 struct Failure: LocalizedError {
     let errorDescription: String?
 
-    init(_ text: String) { errorDescription = text }
+    /// Steht für alles, was auch jedes andere Projekt aufhielte.
+    let reason: String?
+
+    init(_ text: String, reason: String? = nil) {
+        errorDescription = text
+        self.reason = reason
+    }
 }
 
 /// Der ganze Weg vom Projekt zur Audiodatei.
@@ -42,7 +48,6 @@ final class Job {
             try copyProject()
 
             settings.apply()
-            defer { settings.restore() }
 
             let logic = Logic(document: copy)
             let audio: URL
@@ -66,13 +71,16 @@ final class Job {
             report("schneidet")
             try Audio.finish(audio, to: target, workspace: workspace)
 
+            // Vor der Meldung: Danach kann schon der nächste Bounce anfangen.
+            settings.restore()
             clean()
             report("fertig")
 
             return true
         } catch {
+            settings.restore()
             clean()
-            report("fehler", error.localizedDescription)
+            report("fehler", error.localizedDescription, reason: (error as? Failure)?.reason)
 
             return false
         }
@@ -102,7 +110,7 @@ final class Job {
             execv(Bundle.main.executablePath ?? CommandLine.arguments[0], &arguments)
         }
 
-        throw Failure("Die Freigabe für „Tonregal Bounce“ unter „Bedienungshilfen“ fehlt noch.")
+        throw Failure("Die Freigabe für „Tonregal Bounce“ unter „Bedienungshilfen“ fehlt noch.", reason: "freigabe")
     }
 
     /// Auf derselben Platte kostet die Kopie weder Zeit noch Platz.
@@ -118,9 +126,10 @@ final class Job {
         try? FileManager.default.removeItem(at: copy)
     }
 
-    private func report(_ state: String, _ text: String? = nil) {
+    private func report(_ state: String, _ text: String? = nil, reason: String? = nil) {
         var data: [String: Any] = ["stand": state, "pid": ProcessInfo.processInfo.processIdentifier, "hinweise": notices]
         data["text"] = text
+        data["grund"] = reason
         print(state, text ?? "")
 
         if let json = try? JSONSerialization.data(withJSONObject: data, options: [.prettyPrinted, .withoutEscapingSlashes]) {

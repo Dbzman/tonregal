@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Project;
 use App\Models\User;
+use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -17,7 +18,7 @@ use Native\Desktop\Facades\Notification;
  * mac/Bounce/main.swift. Es läuft für sich weiter und schreibt seinen Stand in
  * eine Datei. Hier wird es gestartet und das Ergebnis abgeholt.
  *
- * @phpstan-type Order array{project: int, name: string, file: string, user: int|null, at: int}
+ * @phpstan-type Order array{project: int, name: string, file: string, user: int|null, at: int, queued: bool}
  * @phpstan-type Result array{ok: bool, name: string, text: string|null, notices: list<string>}
  */
 class Bounces
@@ -36,10 +37,11 @@ class Bounces
     /**
      * Was einem Bounce gerade im Weg steht.
      */
-    public function obstacle(Project $project): ?string
+    public function obstacle(Project $project, bool $isQueued = false): ?string
     {
         return match (true) {
-            ! is_dir($this->helperSource()) => 'Bounces gibt es nur im fertigen Programm.',
+            ! $this->isAvailable() => 'Bounces gibt es nur im fertigen Programm.',
+            ! $isQueued && app(BounceQueue::class)->isActive() => 'Es werden gerade viele Projekte gebounct. Halte das zuerst an.',
             $this->isRunning() => 'Es läuft schon ein Bounce.',
             $this->logic->isRunning() => 'Beende zuerst Logic. Tonregal öffnet es für den Bounce selbst.',
             ! is_dir($this->root().'/'.$project->rel_path) => 'Das Projekt liegt nicht mehr dort.',
@@ -48,12 +50,36 @@ class Bounces
         };
     }
 
+    public function isAvailable(): bool
+    {
+        return is_dir($this->helperSource());
+    }
+
+    /**
+     * Zeitplaner, Fenster und Warteschlange greifen auf dieselben Dateien zu,
+     * aber nie gleichzeitig.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    public function exclusively(Closure $work): mixed
+    {
+        return FileLock::wait($this->workspace().'/zugriff.lock', $work);
+    }
+
     /**
      * @return string|null warum es nicht losgeht
      */
-    public function start(Project $project): ?string
+    public function start(Project $project, ?int $user = null, bool $isQueued = false): ?string
     {
-        $obstacle = $this->obstacle($project);
+        return $this->exclusively(fn (): ?string => $this->startNow($project, $user ?? auth()->id(), $isQueued));
+    }
+
+    private function startNow(Project $project, ?int $user, bool $isQueued): ?string
+    {
+        $obstacle = $this->obstacle($project, $isQueued);
 
         if ($obstacle !== null) {
             return $obstacle;
@@ -69,8 +95,9 @@ class Bounces
             'project' => $project->id,
             'name' => $project->name,
             'file' => $file,
-            'user' => auth()->id(),
+            'user' => $user,
             'at' => now()->getTimestamp(),
+            'queued' => $isQueued,
         ], JSON_THROW_ON_ERROR));
 
         $started = $this->installHelper() && Process::timeout(20)->run([
@@ -120,6 +147,26 @@ class Bounces
      */
     public function settle(): void
     {
+        if ($this->isRunning()) {
+            $this->exclusively(fn () => $this->settleNow());
+        }
+    }
+
+    /**
+     * Stellt Logics Bounce-Einstellungen zurück, wenn das Hilfsprogramm nicht
+     * mehr dazu gekommen ist, etwa nach einem Absturz.
+     */
+    public function recover(): void
+    {
+        $this->exclusively(function (): void {
+            if (! $this->isRunning() && $this->isAvailable() && is_file($this->workspace().'/logic-einstellungen.plist') && ! $this->logic->isRunning()) {
+                Process::timeout(20)->run([$this->helperSource().'/Contents/MacOS/Tonregal Bounce', '--zuruecksetzen', $this->workspace()]);
+            }
+        });
+    }
+
+    private function settleNow(): void
+    {
         $order = $this->order();
 
         if ($order === null) {
@@ -137,17 +184,19 @@ class Bounces
             return;
         }
 
-        // Wer den Auftrag löscht, wertet ihn aus: Zeitplaner und Fenster
-        // sehen beide nach.
-        if (! @unlink($this->orderPath())) {
-            return;
-        }
-
+        File::delete($this->orderPath());
         $this->discardCopies();
         $notices = array_values(array_unique(array_filter($state['hinweise'] ?? [], is_string(...))));
 
         if ($failure === null) {
             $this->attach($order, $notices);
+        }
+
+        // Bei vielen Projekten gibt es eine Meldung am Ende statt einer je Projekt.
+        if ($order['queued'] ?? false) {
+            app(BounceQueue::class)->record($order['project'], $order['name'], $failure, $notices, $state['grund'] ?? null);
+
+            return;
         }
 
         Cache::put(self::RESULT, ['ok' => $failure === null, 'name' => $order['name'], 'text' => $failure, 'notices' => $notices], now()->addDay());
@@ -283,7 +332,7 @@ class Bounces
     }
 
     /**
-     * @return array{stand?: string, text?: string, hinweise?: list<string>, pid?: int}
+     * @return array{stand?: string, text?: string, hinweise?: list<string>, pid?: int, grund?: string}
      */
     private function state(): array
     {
