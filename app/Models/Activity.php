@@ -2,11 +2,21 @@
 
 namespace App\Models;
 
+use App\Support\ProjectState;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 class Activity extends Model
 {
+    /**
+     * So beginnt, was Tonregal nach einem Bounce selbst festhält. In der
+     * Projektdatei ist das ein Kommentar, damit ihn auch ältere Fassungen
+     * behalten. Gezeigt wird es im Verlauf.
+     */
+    public const BOUNCE_NOTICE = 'Der Bounce ist unvollständig.';
+
     protected $guarded = [];
 
     /**
@@ -35,6 +45,46 @@ class Activity extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Kommentare, die ein Mensch geschrieben hat.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWritten(Builder $query): void
+    {
+        $query->where('kind', 'comment')->where('body', 'not like', self::BOUNCE_NOTICE.'%');
+    }
+
+    /**
+     * Alles andere, also was sich am Projekt geändert hat.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeChanges(Builder $query): void
+    {
+        $query->where('kind', '!=', ProjectState::REMOVED)
+            ->where(fn (Builder $query): Builder => $query->where('kind', '!=', 'comment')->orWhere('body', 'like', self::BOUNCE_NOTICE.'%'));
+    }
+
+    /**
+     * Von jemand anderem geschrieben und von diesem Menschen noch nicht
+     * gesehen. Was älter ist als er hier, gilt als bekannt: Sonst wäre nach
+     * dem ersten Einlesen alles neu.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeUnreadBy(Builder $query, User $user): void
+    {
+        $read = fn (): \Illuminate\Database\Query\Builder => DB::table('comment_reads')
+            ->where('user_id', $user->id)->whereColumn('comment_reads.project_id', 'activities.project_id');
+
+        $query->written()
+            ->where(fn (Builder $query): Builder => $query->whereNull('activities.user_id')->orWhere('activities.user_id', '!=', $user->id))
+            ->where(fn (Builder $query): Builder => $query
+                ->where('activities.id', '>', $read()->select('last_activity_id'))
+                ->orWhere(fn (Builder $query): Builder => $query->whereNotExists($read())->where('activities.created_at', '>=', $user->created_at)));
+    }
+
     public function actor(): string
     {
         if ($this->user) {
@@ -59,7 +109,7 @@ class Activity extends Model
         $to = $this->meta['to'] ?? null;
 
         return match ($this->kind) {
-            'comment' => 'hat kommentiert',
+            'comment' => str_starts_with((string) $this->body, self::BOUNCE_NOTICE) ? 'hat gebounct' : 'hat kommentiert',
             'status' => $to === null
                 ? 'hat die Entscheidung zurückgenommen'
                 : 'hat auf „'.(Project::STATES[$to] ?? $to).'“ gesetzt',

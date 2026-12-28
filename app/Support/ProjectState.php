@@ -9,16 +9,22 @@ use App\Models\Project;
  *
  * Zwei Rechner können dasselbe Projekt gleichzeitig ändern. Beim
  * Zusammenführen gilt für Status und Notiz jeweils die jüngste Entscheidung,
- * und der Verlauf behält alles. Beide Rechner müssen dabei unabhängig
+ * und der Verlauf behält alles, was niemand gelöscht hat. Beide Rechner müssen dabei unabhängig
  * voneinander zu derselben Datei kommen, sonst erzeugt das Zusammenführen
  * selbst den nächsten Konflikt.
  */
 final readonly class ProjectState
 {
     /** Was in den Verlauf der Datei gehört. Sperren sind nur für den Moment. */
-    public const KINDS = ['status', 'note', 'comment'];
+    public const KINDS = ['status', 'note', 'comment', self::REMOVED];
 
-    private const FIELDS = ['at', 'by', 'kind', 'from', 'to', 'text'];
+    /**
+     * Der Vermerk, dass es einen Kommentar nicht mehr gibt. Ohne ihn brächte
+     * der andere Rechner ihn beim Zusammenführen zurück.
+     */
+    public const REMOVED = 'removed';
+
+    private const FIELDS = ['at', 'by', 'kind', 'from', 'to', 'text', 'edited', 'ref'];
 
     /**
      * @param  list<array<string, string>>  $history
@@ -79,6 +85,16 @@ final readonly class ProjectState
     public static function key(array $entry): string
     {
         return json_encode($entry, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Woran ein Vermerk den Kommentar erkennt, ohne dessen Text zu behalten.
+     *
+     * @param  array<string, string>  $entry
+     */
+    public static function fingerprint(array $entry): string
+    {
+        return hash('sha256', self::key($entry));
     }
 
     /**
@@ -159,12 +175,16 @@ final readonly class ProjectState
      */
     private function mergedHistory(self $other): array
     {
-        if ($this->history === $other->history) {
-            return $this->history;
+        $removed = array_flip(array_column([...$this->history, ...$other->history], 'ref'));
+        $ours = self::without($removed, $this->history);
+        $others = self::without($removed, $other->history);
+
+        if ($ours === $others) {
+            return $ours;
         }
 
-        $mine = $this->counted();
-        $theirs = $other->counted();
+        $mine = self::count($ours);
+        $theirs = self::count($others);
         $all = [];
 
         foreach ($mine + $theirs as $key => $ignored) {
@@ -174,11 +194,11 @@ final readonly class ProjectState
         // Enthält eine Seite schon alles, bleibt ihre Reihenfolge stehen.
         if ($mine != $theirs) {
             if ($all == $mine) {
-                return $this->history;
+                return $ours;
             }
 
             if ($all == $theirs) {
-                return $other->history;
+                return $others;
             }
         }
 
@@ -194,12 +214,31 @@ final readonly class ProjectState
     }
 
     /**
-     * Gleiche Einträge zählen, damit zwei in derselben Sekunde nicht zu einem werden.
-     *
+     * @param  array<string, int>  $removed
+     * @param  list<array<string, string>>  $history
+     * @return list<array<string, string>>
+     */
+    private static function without(array $removed, array $history): array
+    {
+        return array_values(array_filter($history, fn (array $entry): bool => $entry['kind'] !== 'comment' || ! isset($removed[self::fingerprint($entry)])));
+    }
+
+    /**
      * @return array<string, int>
      */
     private function counted(): array
     {
-        return array_count_values(array_map(self::key(...), $this->history));
+        return self::count($this->history);
+    }
+
+    /**
+     * Gleiche Einträge zählen, damit zwei in derselben Sekunde nicht zu einem werden.
+     *
+     * @param  list<array<string, string>>  $history
+     * @return array<string, int>
+     */
+    private static function count(array $history): array
+    {
+        return array_count_values(array_map(self::key(...), $history));
     }
 }

@@ -50,7 +50,9 @@
         @if ($p->family)<span class="ac-flag ac-is-fam">hat Verwandte</span>@endif
         @if ($p->bounce)<span class="ac-flag">Bounce</span>@endif
         @if ($p->note)<span class="ac-flag" title="{{ $p->note }}">Notiz</span>@endif
-        @if ($p->comments_count ?? 0)
+        @if ($p->unread_count ?? 0)
+            <span class="ac-flag ac-is-new">{{ $p->unread_count === 1 ? '1 neuer Kommentar' : $p->unread_count.' neue Kommentare' }}</span>
+        @elseif ($p->comments_count ?? 0)
             <span class="ac-flag">{{ $p->comments_count }} {{ $p->comments_count === 1 ? 'Kommentar' : 'Kommentare' }}</span>
         @endif
     </div>

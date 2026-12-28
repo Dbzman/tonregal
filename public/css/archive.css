@@ -185,3 +185,14 @@ html.dark .ac-many{max-width:760px}
 .ac-go{background:#3d7edb}.ac-go:hover{background:#336fc5}
 .ac-many-body dl{margin:0;font-size:13.5px}.ac-many-body dl div+div{margin-top:10px}
 .ac-many-body dt{font-weight:600;overflow-wrap:anywhere}.ac-many-body dd{margin:2px 0 0;color:#c3c7cc;overflow-wrap:anywhere}
+
+/* Kommentare in den Projektdetails */
+.ac-comments ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ac-comments li{background:#2a2c2f;border-radius:8px;padding:9px 12px}
+.ac-comments p{margin:0}.ac-comments .ac-label{margin:0 0 6px}
+.ac-comments li>p:first-child{font-size:13px}.ac-comments time{margin-left:6px;font-size:12px;color:#a4a8ae}
+.ac-comments-text{margin-top:3px!important;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
+.ac-comments-none{font-size:13px;color:#aeb3b9}
+.ac-flag.ac-is-new{background:#5b9fe6;color:#0c1420}
+.ac-comments-edited{margin-left:6px;font-size:12px;color:#a4a8ae}.ac-comments-edited::before{content:"· "}
+.ac-comments-own{display:flex;gap:14px;margin-top:6px}

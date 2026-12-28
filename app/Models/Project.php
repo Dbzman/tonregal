@@ -7,6 +7,7 @@ use App\Support\LocalSetup;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Project extends Model
 {
@@ -63,6 +64,28 @@ class Project extends Model
     public function activities(): HasMany
     {
         return $this->hasMany(Activity::class)->latest()->latest('id');
+    }
+
+    /**
+     * @return HasMany<Activity, $this>
+     */
+    public function comments(): HasMany
+    {
+        return $this->activities()->written();
+    }
+
+    public function comment(string $body, User $user): void
+    {
+        $this->activities()->create(['user_id' => $user->id, 'kind' => 'comment', 'source' => 'app', 'body' => $body]);
+    }
+
+    public function markCommentsRead(User $user): void
+    {
+        DB::table('comment_reads')->upsert(
+            ['user_id' => $user->id, 'project_id' => $this->id, 'last_activity_id' => (int) $this->activities()->max('id')],
+            ['user_id', 'project_id'],
+            ['last_activity_id'],
+        );
     }
 
     /**

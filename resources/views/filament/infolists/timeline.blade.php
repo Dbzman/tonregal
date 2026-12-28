@@ -1,5 +1,5 @@
 @php
-    $activities = $getRecord()->activities()->with('user')->limit(50)->get();
+    $activities = $getRecord()->activities()->changes()->with('user')->limit(50)->get();
 @endphp
 
 <div class="ac">

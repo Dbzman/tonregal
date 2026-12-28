@@ -5,8 +5,11 @@ namespace App\Filament\Resources\Projects\Schemas;
 use App\Filament\Actions\CreateBounceAction;
 use App\Filament\Actions\OpenInLogicAction;
 use App\Filament\Resources\Projects\Pages\ListProjects;
+use App\Models\Activity;
 use App\Models\Project;
 use App\Support\LocalSetup;
+use App\Support\ProjectFile;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Infolists\Components\TextEntry;
@@ -14,7 +17,10 @@ use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Str;
 
 class ProjectInfolist
 {
@@ -71,6 +77,38 @@ class ProjectInfolist
                 ->afterStateUpdated(fn (?string $state, Project $record): bool => $record->update(['note' => $state ?: null]))
                 ->columnSpanFull(),
 
+            ViewEntry::make('kommentare')
+                ->hiddenLabel()
+                ->view('filament.infolists.comments')
+                ->registerActions([self::editComment(), self::removeComment()])
+                ->columnSpanFull(),
+
+            Textarea::make('comment')
+                ->label('Neuer Kommentar')
+                ->hiddenLabel()
+                ->rows(2)
+                ->maxLength(5000)
+                ->placeholder('Was fällt dir dazu ein?')
+                ->columnSpanFull(),
+
+            Actions::make([
+                Action::make('addComment')
+                    ->label('Kommentieren')
+                    ->icon('heroicon-m-chat-bubble-left')
+                    ->color('gray')
+                    ->action(function (Get $schemaGet, Set $schemaSet, Project $record, ListProjects $livewire): void {
+                        $body = trim((string) $schemaGet('comment'));
+
+                        if ($body === '') {
+                            return;
+                        }
+
+                        $record->comment(Str::limit($body, 5000, ''), auth()->user());
+                        $schemaSet('comment', null);
+                        $livewire->showNews();
+                    }),
+            ])->columnSpanFull(),
+
             TextEntry::make('rel_path')
                 ->label('Pfad')
                 ->copyable()
@@ -119,5 +157,64 @@ class ProjectInfolist
                 ->view('filament.infolists.timeline')
                 ->columnSpanFull(),
         ];
+    }
+
+    private static function editComment(): Action
+    {
+        return Action::make('editComment')
+            ->label('Bearbeiten')
+            ->link()
+            ->size('xs')
+            ->color('gray')
+            ->modalHeading('Kommentar bearbeiten')
+            ->modalWidth('lg')
+            ->extraModalWindowAttributes(['class' => 'ac-modal'])
+            ->modalSubmitActionLabel('Speichern')
+            ->fillForm(fn (Project $record, array $arguments): array => ['body' => self::ownComment($record, $arguments)?->body])
+            ->schema([
+                Textarea::make('body')->label('Kommentar')->hiddenLabel()->required()->maxLength(5000)->rows(4),
+            ])
+            ->action(function (Project $record, array $arguments, array $data, ListProjects $livewire): void {
+                $comment = self::ownComment($record, $arguments);
+                $body = trim($data['body']);
+
+                if ($comment !== null && $body !== '' && $body !== $comment->body) {
+                    app(ProjectFile::class)->editComment($comment, $body);
+                    $livewire->showNews();
+                }
+            });
+    }
+
+    private static function removeComment(): Action
+    {
+        return Action::make('removeComment')
+            ->label('Löschen')
+            ->link()
+            ->size('xs')
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalHeading('Kommentar löschen?')
+            ->modalDescription(fn (Project $record, array $arguments): string => '„'.Str::limit((string) self::ownComment($record, $arguments)?->body, 120).'“ verschwindet auch beim anderen.')
+            ->modalSubmitActionLabel('Löschen')
+            ->extraModalWindowAttributes(['class' => 'ac-modal'])
+            ->action(function (Project $record, array $arguments, ListProjects $livewire): void {
+                $comment = self::ownComment($record, $arguments);
+
+                if ($comment !== null) {
+                    app(ProjectFile::class)->removeComment($comment);
+                    $livewire->showNews();
+                }
+            });
+    }
+
+    /**
+     * Die Nummer kommt aus dem Browser, deshalb zählt nur, was in diesem
+     * Projekt steht und dem Angemeldeten gehört.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    private static function ownComment(Project $project, array $arguments): ?Activity
+    {
+        return $project->comments()->where('user_id', auth()->id())->whereKey($arguments['comment'] ?? null)->first();
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Projects\Pages;
 
 use App\Filament\Resources\Projects\ProjectResource;
+use App\Models\Activity;
 use App\Models\Project;
 use App\Support\LiveStatus;
 use App\Support\LocalSetup;
@@ -71,6 +72,17 @@ class ListProjects extends ListRecords
                     : $query->whereKey($occupied));
         }
 
+        $unread = Project::whereHas('activities', $this->unread(...))->count();
+
+        if ($unread > 0 || $this->activeTab === 'kommentare') {
+            $tabs['kommentare'] = Tab::make('Neue Kommentare')
+                ->badge($unread ?: null)
+                ->badgeColor('info')
+                // Beim Öffnen gelten sie als gelesen, das Fenster bleibt trotzdem.
+                ->excludeQueryWhenResolvingRecord()
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereHas('activities', $this->unread(...)));
+        }
+
         $tabs['offen'] = $state('offen', 'Offen');
 
         foreach (array_diff_key(Project::STATES, ['aktuell' => '']) as $key => $label) {
@@ -87,6 +99,14 @@ class ListProjects extends ListRecords
         $tabs['alle'] = Tab::make('Alle');
 
         return $tabs;
+    }
+
+    /**
+     * @param  Builder<Activity>  $query
+     */
+    private function unread(Builder $query): void
+    {
+        $query->unreadBy(auth()->user());
     }
 
     /**
@@ -122,6 +142,11 @@ class ListProjects extends ListRecords
     public function showNews(): void
     {
         $this->stateCounts = null;
+
+        // Ob es einen Reiter für neue Kommentare gibt, kann sich gerade geändert haben.
+        unset($this->cachedTabs);
+        $this->cacheSchema('content');
+
         $this->forceRender();
     }
 }

@@ -8,6 +8,7 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Die Datei im Projektpaket. Sie ist die Wahrheit über ID, Status, Notiz und
@@ -54,6 +55,39 @@ class ProjectFile
         if ($dir !== null && $project->uid !== null) {
             $this->sync($dir, $project);
         }
+    }
+
+    /**
+     * Ersetzt den Text eines Kommentars. Datum und Platz bleiben.
+     */
+    public function editComment(Activity $comment, string $body): void
+    {
+        DB::transaction(function () use ($comment, $body): void {
+            $this->markRemoved($comment);
+            $comment->update(['body' => $body, 'meta' => [...$comment->meta ?? [], 'edited' => $this->format(now())]]);
+        });
+
+        $this->changed($comment->project);
+    }
+
+    public function removeComment(Activity $comment): void
+    {
+        DB::transaction(function () use ($comment): void {
+            $this->markRemoved($comment);
+            $comment->delete();
+        });
+
+        $this->changed($comment->project);
+    }
+
+    private function markRemoved(Activity $comment): void
+    {
+        $comment->project->activities()->create([
+            'user_id' => $comment->user_id,
+            'kind' => ProjectState::REMOVED,
+            'source' => 'app',
+            'meta' => ['ref' => ProjectState::fingerprint($this->entry($comment))],
+        ]);
     }
 
     /**
@@ -219,6 +253,8 @@ class ProjectFile
             'from' => $activity->meta['from'] ?? null,
             'to' => $activity->meta['to'] ?? null,
             'text' => $activity->body,
+            'edited' => $activity->meta['edited'] ?? null,
+            'ref' => $activity->meta['ref'] ?? null,
         ]);
     }
 
@@ -233,14 +269,32 @@ class ProjectFile
             'annotated_at' => $state->updatedAt,
         ]);
 
-        $known = $this->activities($project)
-            ->countBy(fn (Activity $activity): string => ProjectState::key($this->entry($activity)))->all();
+        $removed = array_flip(array_column($state->history, 'ref'));
+
+        [$outdated, $current] = $this->activities($project)->partition(fn (Activity $activity): bool => $activity->kind === 'comment'
+            && isset($removed[ProjectState::fingerprint($this->entry($activity))]));
+
+        $known = $current->countBy(fn (Activity $activity): string => ProjectState::key($this->entry($activity)))->all();
 
         foreach ($state->history as $entry) {
             $key = ProjectState::key($entry);
 
             if (($known[$key] ?? 0) > 0) {
                 $known[$key]--;
+
+                continue;
+            }
+
+            // Bearbeitet: Wer den Kommentar schon gelesen hat, soll ihn nicht als neu sehen.
+            $previous = isset($entry['edited']) ? $outdated->first(function (Activity $activity) use ($entry): bool {
+                $before = $this->entry($activity);
+
+                return $before['at'] === $entry['at'] && ($before['by'] ?? null) === ($entry['by'] ?? null);
+            }) : null;
+
+            if ($previous !== null) {
+                $outdated = $outdated->reject(fn (Activity $activity): bool => $activity->is($previous));
+                $previous->updateQuietly(['body' => $entry['text'] ?? null, 'meta' => [...$previous->meta ?? [], 'edited' => $entry['edited']]]);
 
                 continue;
             }
@@ -259,12 +313,16 @@ class ProjectFile
                     'from' => $entry['from'] ?? null,
                     'to' => $entry['to'] ?? null,
                     'by' => $user === null ? $by : null,
+                    'edited' => $entry['edited'] ?? null,
+                    'ref' => $entry['ref'] ?? null,
                 ], fn (mixed $value): bool => $value !== null) ?: null,
             ]);
             $activity->created_at = $at;
             $activity->updated_at = $at;
             $activity->saveQuietly();
         }
+
+        $outdated->each(fn (Activity $activity): ?bool => $activity->deleteQuietly());
     }
 
     /**

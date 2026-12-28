@@ -5,14 +5,15 @@ namespace App\Filament\Resources\Projects\Tables;
 use App\Filament\Actions\OpenInLogicAction;
 use App\Filament\Pages\BounceMany;
 use App\Filament\Pages\Cleanup;
+use App\Filament\Resources\Projects\Pages\ListProjects;
 use App\Filament\Resources\Projects\Schemas\ProjectInfolist;
 use App\Models\Project;
 use App\Support\LiveStatus;
 use App\Support\LocalSetup;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
@@ -67,7 +68,8 @@ class ProjectsTable
                 ]),
             ])
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('workingUser')->withCount([
-                'activities as comments_count' => fn (Builder $q) => $q->where('kind', 'comment'),
+                'activities as comments_count' => fn (Builder $q) => $q->written(),
+                'activities as unread_count' => fn (Builder $q) => $q->unreadBy(auth()->user()),
             ]))
             ->contentGrid(['md' => 2, 'lg' => 3, 'xl' => 4, '2xl' => 5])
             ->defaultSort('saved_at', 'desc')
@@ -107,15 +109,22 @@ class ProjectsTable
 
                 ActionGroup::make([
                     Action::make('details')
-                        ->label('Details und Notiz')
+                        ->label('Details')
                         ->icon('heroicon-o-eye')
                         ->modalWidth('3xl')
                         ->extraModalWindowAttributes(['class' => 'ac-modal ac-modal-project'])
                         ->modalHeading(fn (Project $record): string => $record->name)
-                        ->fillForm(fn (Project $record): array => [
-                            'status' => $record->status ?? 'offen',
-                            'note' => $record->note,
-                        ])
+                        ->mountUsing(function (Schema $schema, Project $record, ListProjects $livewire): void {
+                            $schema->fill(['status' => $record->status ?? 'offen', 'note' => $record->note]);
+
+                            $isNews = $record->activities()->unreadBy(auth()->user())->exists();
+                            $record->markCommentsRead(auth()->user());
+
+                            // Sonst stünde auf der Karte dahinter weiter „neu".
+                            if ($isNews) {
+                                $livewire->showNews();
+                            }
+                        })
                         ->schema(ProjectInfolist::components())
                         ->modalSubmitAction(false)
                         ->modalCancelActionLabel('Schließen'),
@@ -165,28 +174,6 @@ class ProjectsTable
                             'working_since' => now(),
                             'working_source' => 'manual',
                         ])),
-
-                    Action::make('comment')
-                        ->label('Kommentar')
-                        ->icon('heroicon-o-chat-bubble-left-right')
-                        ->modalWidth('lg')
-                        ->extraModalWindowAttributes(['class' => 'ac-modal'])
-                        ->modalSubmitActionLabel('Abschicken')
-                        ->schema([
-                            Textarea::make('body')
-                                ->label('Kommentar')
-                                ->required()
-                                ->rows(4)
-                                ->placeholder('Was fällt dir dazu ein?'),
-                        ])
-                        ->action(function (Project $record, array $data): void {
-                            $record->activities()->create([
-                                'user_id' => auth()->id(),
-                                'kind' => 'comment',
-                                'source' => 'app',
-                                'body' => $data['body'],
-                            ]);
-                        }),
                 ])
                     ->label('Mehr')
                     ->icon('heroicon-m-ellipsis-horizontal'),

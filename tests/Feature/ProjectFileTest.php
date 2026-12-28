@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\ProjectFile;
+use App\Support\ProjectState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -203,6 +204,89 @@ class ProjectFileTest extends TestCase
 
         $this->assertSame($project->uid, Project::sole()->uid);
         $this->assertSame('fertig', $this->contents('Lied')['status']);
+    }
+
+    public function test_a_removed_comment_leaves_no_text_in_the_project(): void
+    {
+        $project = $this->scanned('Lied');
+        $this->comment($project, 'Peinlich');
+        $this->comment($project, 'Bleibt');
+        $before = $this->contents('Lied');
+
+        app(ProjectFile::class)->removeComment($project->comments()->where('body', 'Peinlich')->sole());
+
+        $this->assertStringNotContainsString('Peinlich', $this->raw('Lied'));
+        $this->assertSame(['Bleibt'], $project->comments()->pluck('body')->all());
+
+        // Der andere Rechner war offline und bringt den alten Stand mit.
+        $this->replace('Lied', $before);
+        $this->artisan('archive:scan')->assertSuccessful();
+
+        $this->assertStringNotContainsString('Peinlich', $this->raw('Lied'));
+        $this->assertSame(['Bleibt'], $project->comments()->pluck('body')->all());
+    }
+
+    public function test_the_other_mac_removes_the_comment_too(): void
+    {
+        $project = $this->scanned('Lied');
+        $this->comment($project, 'Peinlich');
+        $entry = $this->contents('Lied')['history'][0];
+
+        $this->replace('Lied', ['history' => [['at' => $entry['at'], 'by' => 'Timo', 'kind' => 'removed', 'ref' => ProjectState::fingerprint($entry)]]] + $this->contents('Lied'));
+        $this->artisan('archive:scan')->assertSuccessful();
+
+        $this->assertSame(0, $project->comments()->count());
+        $this->assertSame(0, $project->activities()->changes()->count(), 'Der Vermerk ist nichts für den Verlauf.');
+        $this->assertStringNotContainsString('Peinlich', $this->raw('Lied'));
+    }
+
+    public function test_an_edited_comment_replaces_the_old_one_on_the_other_mac(): void
+    {
+        $anna = User::factory()->create(['name' => 'Anna']);
+        $project = $this->scanned('Lied');
+        $this->comment($project, 'Bas lauter');
+        $id = $project->comments()->sole()->id;
+        $before = $this->contents('Lied');
+        $rows = Activity::all()->map->getRawOriginal()->all();
+        $project->markCommentsRead($anna);
+
+        app(ProjectFile::class)->editComment($project->comments()->sole(), 'Bass leiser');
+        app(ProjectFile::class)->editComment($project->comments()->sole(), 'Bass lauter');
+        $after = $this->contents('Lied');
+        $this->assertCount(1, array_filter($after['history'], fn (array $entry): bool => $entry['kind'] === 'comment'));
+
+        // Der andere Rechner: Datenbank von vorher, Datei von nachher.
+        Activity::query()->delete();
+        Activity::query()->insert($rows);
+        $this->replace('Lied', $after);
+        $this->artisan('archive:scan')->assertSuccessful();
+
+        $comment = $project->comments()->sole();
+        $this->assertSame('Bass lauter', $comment->body);
+        $this->assertSame($id, $comment->id);
+        $this->assertNotEmpty($comment->meta['edited']);
+        $this->assertSame(0, Activity::query()->unreadBy($anna)->count());
+
+        // Und der alte Stand macht daraus keine zwei.
+        $this->replace('Lied', $before);
+        $this->artisan('archive:scan')->assertSuccessful();
+        $this->assertSame(['Bass lauter'], $project->comments()->pluck('body')->all());
+    }
+
+    public function test_edited_comments_survive_losing_the_database(): void
+    {
+        $project = $this->scanned('Lied');
+        $this->comment($project, 'Alt');
+        app(ProjectFile::class)->editComment($project->comments()->sole(), 'Neu');
+        $file = $this->raw('Lied');
+
+        Project::query()->delete();
+        $this->artisan('archive:scan')->assertSuccessful();
+
+        $comment = Project::sole()->comments()->sole();
+        $this->assertSame('Neu', $comment->body);
+        $this->assertNotEmpty($comment->meta['edited']);
+        $this->assertSame($file, $this->raw('Lied'));
     }
 
     public function test_nothing_is_written_when_writing_is_off(): void

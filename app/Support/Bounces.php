@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Activity;
 use App\Models\Project;
 use App\Models\User;
 use Closure;
@@ -238,7 +239,7 @@ class Bounces
                 'user_id' => User::whereKey($order['user'])->value('id'),
                 'kind' => 'comment',
                 'source' => 'app',
-                'body' => "Der Bounce ist unvollständig.\n".implode("\n", $notices),
+                'body' => Activity::BOUNCE_NOTICE."\n".implode("\n", $notices),
             ]);
         }
     }

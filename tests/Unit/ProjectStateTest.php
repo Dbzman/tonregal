@@ -106,15 +106,76 @@ class ProjectStateTest extends TestCase
     {
         for ($i = mt_rand(0, 3); $i > 0; $i--) {
             $at = max(sprintf('2026-01-01T10:00:%02dZ', mt_rand(0, 9)), max([...array_column($state->history, 'at'), '']));
+            $stamp = max((string) $state->updatedAt, substr($at, 0, -1).sprintf('.%03dZ', mt_rand(0, 3)));
+
+            if (mt_rand(0, 1) === 1) {
+                $state = new ProjectState('id', $stamp, $state->status, $state->note, $this->randomComment($state->history, $at, $by));
+
+                continue;
+            }
+
             $value = ['aktuell', 'fertig', 'weg', null][mt_rand(0, 3)];
             $isStatus = mt_rand(0, 1) === 1;
             $entry = $isStatus ? ['at' => $at, 'by' => $by, 'kind' => 'status', 'to' => $value] : ['at' => $at, 'by' => $by, 'kind' => 'note', 'text' => $value];
-            $stamp = max((string) $state->updatedAt, substr($at, 0, -1).sprintf('.%03dZ', mt_rand(0, 3)));
 
             $state = new ProjectState('id', $stamp, $isStatus ? $value : $state->status, $isStatus ? $state->note : $value, [...$state->history, ProjectState::entry($entry)]);
         }
 
         return $state;
+    }
+
+    /**
+     * Schreibt, bearbeitet oder löscht einen Kommentar.
+     *
+     * @param  list<array<string, string>>  $history
+     * @return list<array<string, string>>
+     */
+    private function randomComment(array $history, string $at, string $by): array
+    {
+        $own = array_filter($history, fn (array $entry): bool => $entry['kind'] === 'comment' && $entry['by'] === $by);
+
+        if ($own === [] || mt_rand(0, 2) === 0) {
+            return [...$history, $this->commented($at, 'Text '.mt_rand(0, 99), $by)];
+        }
+
+        $old = $own[array_rand($own)];
+        $rest = array_values(array_filter($history, fn (array $entry): bool => $entry !== $old));
+        $removed = $this->removed($at, $old);
+
+        return mt_rand(0, 1) === 1
+            ? [...$rest, $removed]
+            : [...$rest, $removed, ProjectState::entry(['text' => 'Neu '.mt_rand(0, 99), 'edited' => $at] + $old)];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function commented(string $at, string $text, string $by = 'Timo'): array
+    {
+        return ProjectState::entry(['at' => $at, 'by' => $by, 'kind' => 'comment', 'text' => $text]);
+    }
+
+    /**
+     * @param  array<string, string>  $comment
+     * @return array<string, string>
+     */
+    private function removed(string $at, array $comment): array
+    {
+        return ProjectState::entry(['at' => $at, 'by' => $comment['by'], 'kind' => ProjectState::REMOVED, 'ref' => ProjectState::fingerprint($comment)]);
+    }
+
+    public function test_a_removed_comment_does_not_come_back(): void
+    {
+        $comment = $this->commented($this->at('10:00'), 'Zu laut');
+        $answer = $this->commented($this->at('10:03'), 'Finde ich nicht', 'Kumpel');
+
+        $merged = $this->mergeBothWays(
+            $this->state('10:05', null, null, [$this->removed($this->at('10:05'), $comment)]),
+            $this->state('10:03', null, null, [$comment, $answer]),
+        );
+
+        $this->assertSame(['comment', 'removed'], array_column($merged->history, 'kind'));
+        $this->assertStringNotContainsString('Zu laut', $merged->encode());
     }
 
     private function mergeBothWays(ProjectState $a, ProjectState $b): ProjectState
