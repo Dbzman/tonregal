@@ -39,7 +39,7 @@ Neue Versionen bietet Tonregal danach von selbst an. Dafür fragt es ab und zu b
 
 ## Zu zweit benutzen
 
-Die Projekte gleicht ihr selbst ab, zum Beispiel mit [Syncthing](https://syncthing.net). Für den Live-Status braucht ihr einen zweiten, kleinen gemeinsamen Ordner außerhalb der Projekte. Den wählt ihr in Tonregal unter „Name und Ordner“ aus.
+Die Projekte gleicht ihr selbst ab, zum Beispiel mit [Syncthing](https://syncthing.net). Für den Live-Status braucht ihr einen zweiten, kleinen gemeinsamen Ordner außerhalb der Projekte. Den wählt ihr in Tonregal unter „Einstellungen“ aus.
 
 ## Mit KI gebaut
 

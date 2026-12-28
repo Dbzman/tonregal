@@ -58,8 +58,8 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode(isForced: true)
             ->userMenuItems([
                 Action::make('setup')
-                    ->label('Name und Ordner')
-                    ->icon('heroicon-o-folder-open')
+                    ->label('Einstellungen')
+                    ->icon('heroicon-o-cog-6-tooth')
                     ->visible(fn (): bool => LocalSetup::active())
                     ->url(fn (): string => route('filament.admin.setup')),
                 Action::make('updates')

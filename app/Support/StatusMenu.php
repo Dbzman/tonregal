@@ -101,12 +101,17 @@ class StatusMenu
         $this->refresh(force: true);
     }
 
-    private function setAutostart(bool $on): void
+    /**
+     * @return bool ob macOS die Einstellung wirklich übernommen hat
+     */
+    public function setAutostart(bool $on): bool
     {
         App::openAtLogin($on);
 
         // macOS kann ablehnen, der Haken soll dann nicht stehen bleiben.
         $this->refresh(force: true);
+
+        return App::openAtLogin() === $on;
     }
 
     private function menu(): NativeMenu

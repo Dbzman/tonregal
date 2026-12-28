@@ -10,7 +10,9 @@ use App\Support\LocalSetup;
 use App\Support\ProjectFile;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Native\Desktop\Dialog;
@@ -24,6 +26,10 @@ class StandaloneTest extends TestCase
     private string $base;
 
     private string $root;
+
+    private bool $autostart = false;
+
+    private bool $macosRefuses = false;
 
     protected function setUp(): void
     {
@@ -40,6 +46,18 @@ class StandaloneTest extends TestCase
 
         Storage::fake('public');
         config(['nativephp-internal.running' => true, 'app.env' => 'production']);
+
+        Http::fake(function (Request $request) {
+            if (! str_ends_with($request->url(), 'app/open-at-login')) {
+                return Http::response();
+            }
+
+            if ($request->method() === 'POST' && ! $this->macosRefuses) {
+                $this->autostart = $request['open'];
+            }
+
+            return Http::response(['open' => $this->autostart]);
+        });
     }
 
     protected function tearDown(): void
@@ -138,6 +156,49 @@ class StandaloneTest extends TestCase
         Livewire::test(SetUp::class)->assertSet('live', $this->base.'/Live')->call('forgetLiveFolder')->call('save')->assertHasNoErrors();
         $this->assertNull(app(LocalSetup::class)->live());
         $this->assertSame($machine, app(LocalSetup::class)->machine());
+    }
+
+    public function test_the_first_start_offers_to_start_at_login(): void
+    {
+        Livewire::test(SetUp::class)
+            ->assertSee('Beim Anmelden starten')->assertSee('Loslegen')->assertSet('autostart', false)
+            ->set('name', 'Timo')->set('root', $this->root)->set('autostart', true)->call('save')
+            ->assertHasNoErrors()->assertNotNotified();
+
+        $this->assertTrue($this->autostart);
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'menu-bar/context-menu')
+            && collect($request['contextMenu'])->firstWhere('id', 'autostart')['checked'] === true);
+    }
+
+    public function test_the_settings_show_and_change_starting_at_login(): void
+    {
+        $this->autostart = true;
+        $this->finishSetUp();
+        $this->assertTrue($this->autostart);
+
+        $this->get('/admin/projects')->assertSee('Einstellungen');
+        Livewire::test(SetUp::class)
+            ->assertSee('Einstellungen')->assertSee('Speichern')->assertDontSee('Loslegen')->assertSet('autostart', true)
+            ->set('autostart', false)->call('save')->assertNotNotified();
+
+        $this->assertFalse($this->autostart);
+    }
+
+    public function test_saving_leaves_the_login_item_alone_when_nothing_changed(): void
+    {
+        $this->finishSetUp();
+
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'POST' && str_ends_with($request->url(), 'app/open-at-login'));
+    }
+
+    public function test_it_says_so_when_macos_refuses_to_start_it_at_login(): void
+    {
+        $this->macosRefuses = true;
+
+        Livewire::test(SetUp::class)->set('name', 'Timo')->set('root', $this->root)->set('autostart', true)->call('save')
+            ->assertNotified('Tonregal startet noch nicht beim Anmelden');
+
+        $this->assertTrue(app(LocalSetup::class)->complete());
     }
 
     public function test_previews_are_served_from_the_user_folder(): void

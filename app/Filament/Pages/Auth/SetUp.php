@@ -3,11 +3,14 @@
 namespace App\Filament\Pages\Auth;
 
 use App\Support\LocalSetup;
+use App\Support\StatusMenu;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Filament\Pages\SimplePage;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Artisan;
 use Native\Desktop\Dialog;
+use Native\Desktop\Facades\App;
 
 /**
  * Erster Start des eigenständigen Programms, später auch zum Ändern.
@@ -22,6 +25,10 @@ class SetUp extends SimplePage
 
     public string $live = '';
 
+    public bool $autostart = false;
+
+    public bool $isFirstStart = true;
+
     public function mount(LocalSetup $setup): void
     {
         abort_unless(LocalSetup::active(), 404);
@@ -29,16 +36,18 @@ class SetUp extends SimplePage
         $this->name = $setup->name() ?? '';
         $this->root = $setup->root() ?? '';
         $this->live = $setup->live() ?? '';
+        $this->autostart = App::openAtLogin();
+        $this->isFirstStart = ! $setup->complete();
     }
 
     public function getTitle(): string|Htmlable
     {
-        return 'Einrichten';
+        return $this->isFirstStart ? 'Einrichten' : 'Einstellungen';
     }
 
     public function getHeading(): string|Htmlable
     {
-        return 'Wo liegt deine Musik?';
+        return $this->isFirstStart ? 'Wo liegt deine Musik?' : 'Einstellungen';
     }
 
     public function getSubHeading(): string|Htmlable|null
@@ -103,6 +112,15 @@ class SetUp extends SimplePage
         ]);
 
         $setup->save($this->name, $this->root, $this->live);
+
+        if ($this->autostart !== App::openAtLogin() && ! app(StatusMenu::class)->setAutostart($this->autostart)) {
+            Notification::make()
+                ->title($this->autostart ? 'Tonregal startet noch nicht beim Anmelden' : 'Tonregal startet weiter beim Anmelden')
+                ->body('macOS hat die Änderung nicht übernommen. Du findest sie in den Systemeinstellungen unter „Anmeldeobjekte“.')
+                ->warning()
+                ->persistent()
+                ->send();
+        }
 
         Artisan::call('archive:scan');
 
