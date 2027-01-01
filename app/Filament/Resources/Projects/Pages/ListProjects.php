@@ -133,6 +133,18 @@ class ListProjects extends ListRecords
     }
 
     /**
+     * Ist nichts mehr verschwunden, gibt es auch den Reiter nicht mehr.
+     */
+    public function refreshAfterForgetting(): void
+    {
+        if ($this->activeTab === 'verschwunden' && Project::whereNotNull('missing_since')->doesntExist()) {
+            $this->activeTab = $this->getDefaultActiveTab();
+        }
+
+        $this->refreshAfterDecision();
+    }
+
+    /**
      * Zeigt im Takt der Leiste oben, was von einem anderen Rechner kam.
      * Filaments eigenes poll() lässt leere Listen aus.
      */

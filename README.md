@@ -32,6 +32,16 @@ Status, Notiz und Verlauf stehen in einer kleinen Datei im Projekt selbst (`Reso
 3. macOS blockiert den ersten Start, weil die App keine Entwickler-Signatur von Apple hat. Gib sie in den Systemeinstellungen unter „Datenschutz & Sicherheit“ frei.
 4. Trag deinen Namen ein und wähl den Ordner mit deinen Logic-Projekten.
 
+Tonregal findet die Projekte auch in Unterordnern, die Sortierung ist dir überlassen. Nur `Bounces` direkt im gewählten Ordner hat eine feste Aufgabe:
+
+```
+Musik/              der gewählte Ordner
+├── 2024/           deine Projekte, sortiert wie du magst
+│   └── Lied.logicx
+└── Bounces/        fertige Bounces, entsteht beim ersten Mal
+    └── Lied.m4a    gehört über den Namen zum Projekt
+```
+
 Neue Versionen bietet Tonregal danach von selbst an. Dafür fragt es ab und zu bei GitHub nach und schickt dabei nichts über dich oder deine Projekte mit.
 
 > [!IMPORTANT]

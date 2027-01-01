@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Projects\Tables;
 
+use App\Filament\Actions\ForgetMissingAction;
 use App\Filament\Actions\OpenInLogicAction;
 use App\Filament\Actions\ShowInFinderAction;
 use App\Filament\Pages\BounceMany;
@@ -132,6 +133,8 @@ class ProjectsTable
 
                     ShowInFinderAction::make('show_in_finder'),
 
+                    ForgetMissingAction::one('forget'),
+
                     Action::make('work')
                         ->label('Für mich reservieren')
                         ->icon('heroicon-o-play-circle')
@@ -194,6 +197,7 @@ class ProjectsTable
                     ->color('gray')
                     ->visible(fn (): bool => LocalSetup::active())
                     ->url(fn (): string => BounceMany::getUrl()),
+                ForgetMissingAction::all('forget_all'),
                 Action::make('scan')
                     ->label('Jetzt scannen')
                     ->icon('heroicon-o-arrow-path')

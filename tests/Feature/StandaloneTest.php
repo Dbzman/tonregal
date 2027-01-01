@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Pages\Auth\SetUp;
 use App\Filament\Resources\Projects\Pages\ListProjects;
+use App\Models\Activity;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\LocalSetup;
@@ -163,6 +164,75 @@ class StandaloneTest extends TestCase
         config(['nativephp-internal.running' => false]);
         $this->actingAs(User::sole());
         Livewire::test(ListProjects::class)->assertActionHidden($fromCard);
+    }
+
+    public function test_the_settings_explain_what_is_used_in_the_folder(): void
+    {
+        $page = Livewire::test(SetUp::class)->assertDontSee('entsteht beim ersten Bounce');
+        $page->set('root', $this->root)->assertSee('entsteht beim ersten Bounce')->assertDontSee('Eine Ebene höher');
+
+        File::ensureDirectoryExists($this->root.'/Bounces');
+        File::put($this->root.'/Bounces/Lied.m4a', 'x');
+        File::put($this->root.'/Bounces/Lied 2.WAV', 'x');
+        File::put($this->root.'/Bounces/Notizen.txt', 'x');
+        $page->set('root', $this->root)->assertSee('2 Dateien');
+    }
+
+    public function test_a_bounce_folder_next_to_the_chosen_one_is_pointed_out(): void
+    {
+        File::ensureDirectoryExists($this->base.'/Bounces');
+
+        $page = Livewire::test(SetUp::class)->set('root', $this->root)->assertSee('Eine Ebene höher');
+        $page->call('useParentFolder')->assertSet('root', $this->base)->assertDontSee('Eine Ebene höher')->assertSee('noch leer');
+
+        // Ohne diesen Anlass wandert die Auswahl nicht weiter nach oben.
+        $page->call('useParentFolder')->assertSet('root', $this->base);
+    }
+
+    public function test_missing_projects_can_be_taken_off_the_list_and_come_back(): void
+    {
+        $this->finishSetUp();
+        $this->get('/admin/projects');
+        $project = Project::sole();
+        $project->update(['status' => 'aktuell', 'shot' => 'shots/a.jpg', 'shot_small' => 'thumbs/a.jpg']);
+        $project->comment('Bleibt erhalten', auth()->user());
+        Storage::disk('public')->put('shots/a.jpg', 'x');
+        Storage::disk('public')->put('thumbs/a.jpg', 'x');
+        $forget = TestAction::make('forget')->table($project);
+        Livewire::test(ListProjects::class)->assertActionHidden($forget)->assertActionHidden(TestAction::make('forget_all')->table());
+
+        File::moveDirectory($this->root.'/Lied.logicx', $this->base.'/Lied.logicx');
+        $this->artisan('archive:scan');
+        $this->assertTrue($project->refresh()->isMissing());
+
+        Livewire::test(ListProjects::class)->set('activeTab', 'verschwunden')
+            ->callAction($forget)
+            ->assertSet('activeTab', 'offen')
+            ->assertDontSee('Verschwunden');
+        $this->assertSame(0, Project::count());
+        $this->assertSame(0, Activity::count());
+        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->assertDirectoryExists($this->base.'/Lied.logicx');
+
+        File::moveDirectory($this->base.'/Lied.logicx', $this->root.'/Lied.logicx');
+        $this->artisan('archive:scan');
+        $this->assertSame('aktuell', Project::sole()->status);
+        $this->assertSame('Bleibt erhalten', Project::sole()->comments()->sole()->body);
+    }
+
+    public function test_taking_all_off_the_list_spares_what_is_there(): void
+    {
+        $this->finishSetUp();
+        $this->get('/admin/projects');
+        foreach (['Eins', 'Zwei'] as $name) {
+            Project::create(['name' => $name, 'rel_path' => $name.'.logicx', 'folder' => '/', 'missing_since' => now()]);
+        }
+
+        Livewire::test(ListProjects::class)->set('activeTab', 'verschwunden')
+            ->callAction(TestAction::make('forget_all')->table())
+            ->assertNotified('2 Projekte aus der Liste genommen');
+
+        $this->assertSame(['Lied'], Project::pluck('name')->all());
     }
 
     public function test_the_shared_folder_must_exist_outside_the_archive(): void

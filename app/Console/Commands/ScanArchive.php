@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
 
 class ScanArchive extends Command
 {
+    public const BOUNCE_TYPES = ['mp3', 'm4a', 'wav', 'aif', 'aiff'];
+
     protected $signature = 'archive:scan
         {--full : Größen und Fensterbilder auch für unveränderte Projekte neu einlesen}
         {--force : Auch dann markieren, wenn verdächtig viele Projekte fehlen}';
@@ -608,7 +610,7 @@ class ScanArchive extends Command
         $byName = [];
 
         foreach (File::files($dir) as $file) {
-            if (in_array(strtolower($file->getExtension()), ['mp3', 'm4a', 'wav', 'aif', 'aiff'], true)) {
+            if (in_array(strtolower($file->getExtension()), self::BOUNCE_TYPES, true)) {
                 $byName[Str::lower($file->getFilenameWithoutExtension())] = $file->getFilename();
             }
         }

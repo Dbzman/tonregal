@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class Project extends Model
 {
@@ -77,6 +78,19 @@ class Project extends Model
     public function comment(string $body, User $user): void
     {
         $this->activities()->create(['user_id' => $user->id, 'kind' => 'comment', 'source' => 'app', 'body' => $body]);
+    }
+
+    /**
+     * Löscht nur den Eintrag und seine Vorschaubilder. Am Projekt auf der
+     * Platte ändert sich nichts.
+     */
+    public function forget(): void
+    {
+        $pictures = array_values(array_filter([$this->shot, $this->shot_small]));
+
+        $this->delete();
+
+        Storage::disk('public')->delete($pictures);
     }
 
     public function markCommentsRead(User $user): void

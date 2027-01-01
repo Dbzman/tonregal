@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Auth;
 
+use App\Console\Commands\ScanArchive;
 use App\Support\LocalSetup;
 use App\Support\StatusMenu;
 use Filament\Facades\Filament;
@@ -9,6 +10,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\SimplePage;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Native\Desktop\Dialog;
 use Native\Desktop\Facades\App;
 
@@ -59,6 +61,45 @@ class SetUp extends SimplePage
     {
         $this->root = $this->choose('Ordner mit deinen Logic-Projekten') ?? $this->root;
         $this->resetErrorBag('root');
+    }
+
+    /**
+     * Was Tonregal im gewählten Ordner benutzt. Die Projekte selbst werden hier
+     * nicht gezählt, das dauert bei einem großen Archiv zu lange.
+     *
+     * @return array{name: string, bounces: string, files: ?int, parent: ?string}|null
+     */
+    public function folderUse(): ?array
+    {
+        if ($this->root === '' || ! is_dir($this->root)) {
+            return null;
+        }
+
+        $bounces = trim((string) config('archive.bounces'), '/');
+        $files = $this->countBounces($this->root.'/'.$bounces);
+        $parent = dirname($this->root);
+
+        return [
+            'name' => basename($this->root),
+            'bounces' => $bounces,
+            'files' => $files,
+            'parent' => $files === null && is_dir($parent.'/'.$bounces) ? basename($parent) : null,
+        ];
+    }
+
+    public function useParentFolder(): void
+    {
+        if (($this->folderUse()['parent'] ?? null) !== null) {
+            $this->root = dirname($this->root);
+            $this->resetErrorBag('root');
+        }
+    }
+
+    private function countBounces(string $dir): ?int
+    {
+        return is_dir($dir)
+            ? count(array_filter(File::files($dir), fn (\SplFileInfo $file): bool => in_array(strtolower($file->getExtension()), ScanArchive::BOUNCE_TYPES, true)))
+            : null;
     }
 
     public function chooseLiveFolder(): void
